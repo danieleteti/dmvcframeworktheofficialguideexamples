@@ -4,6 +4,7 @@ program HTTPBasicAuthSample;
 
 uses
   System.SysUtils,
+  MVCFramework,
   MVCFramework.Logger,
   MVCFramework.Commons,
   MVCFramework.REPLCommandsHandlerU,
@@ -23,36 +24,8 @@ uses
 procedure RunServer(APort: Integer);
 var
   LServer: TIdHTTPWebBrokerBridge;
-  LCustomHandler: TMVCCustomREPLCommandsHandler;
-  LCmd: string;
 begin
   Writeln('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
-  LCmd := 'start';
-  if ParamCount >= 1 then
-    LCmd := ParamStr(1);
-
-  LCustomHandler := function(const Value: String; const Server: TIdHTTPWebBrokerBridge; out Handled: Boolean): THandleCommandResult
-    begin
-      Handled := False;
-      Result := THandleCommandResult.Unknown;
-
-      // Write here your custom command for the REPL using the following form...
-      // ***
-      // Handled := False;
-      // if (Value = 'apiversion') then
-      // begin
-      // REPLEmit('Print my API version number');
-      // Result := THandleCommandResult.Continue;
-      // Handled := True;
-      // end
-      // else if (Value = 'datetime') then
-      // begin
-      // REPLEmit(DateTimeToStr(Now));
-      // Result := THandleCommandResult.Continue;
-      // Handled := True;
-      // end;
-    end;
-
   LServer := TIdHTTPWebBrokerBridge.Create(nil);
   try
     LServer.OnParseAuthentication := TMVCParseAuthentication.OnParseAuthentication;
@@ -68,33 +41,9 @@ begin
     {required if you use JWT middleware }
     LServer.OnParseAuthentication := TMVCParseAuthentication.OnParseAuthentication;
 
-    WriteLn('Write "quit" or "exit" to shutdown the server');
-    repeat
-      if LCmd.IsEmpty then
-      begin
-        Write('-> ');
-        ReadLn(LCmd)
-      end;
-      try
-        case HandleCommand(LCmd.ToLower, LServer, LCustomHandler) of
-          THandleCommandResult.Continue:
-            begin
-              Continue;
-            end;
-          THandleCommandResult.Break:
-            begin
-              Break;
-            end;
-          THandleCommandResult.Unknown:
-            begin
-              REPLEmit('Unknown command: ' + LCmd);
-            end;
-        end;
-      finally
-        LCmd := '';
-      end;
-    until False;
-
+    WriteLn('CTRL+C to shutdown the server');
+    LServer.Active := True;
+    EnterInShutdownState;
   finally
     LServer.Free;
   end;

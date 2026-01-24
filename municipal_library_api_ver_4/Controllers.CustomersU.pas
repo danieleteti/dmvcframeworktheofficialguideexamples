@@ -140,7 +140,7 @@ begin
         Add(HATEOAS.REL, 'customer_lendings');
     end)
     .Add('meta',
-    GetPaginationMeta(lCurrPage, lCustomers.Count, TSysConst.PAGE_SIZE, '/api/customers?page=%d')));
+    GetPaginationData(lCurrPage, lCustomers.Count, TSysConst.PAGE_SIZE, '/api/customers?page=%d')));
 end;
 
 procedure TCustomersController.UpdateCustomerByID(const ID: Integer);

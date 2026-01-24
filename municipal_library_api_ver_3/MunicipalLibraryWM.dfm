@@ -1,5 +1,4 @@
 object MunicipalLibraryWebModule: TMunicipalLibraryWebModule
-  OldCreateOrder = False
   OnCreate = WebModuleCreate
   OnDestroy = WebModuleDestroy
   Actions = <>

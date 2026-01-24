@@ -31,6 +31,7 @@ uses
   MVCFramework.Commons,
   MVCFramework.Middleware.StaticFiles,
   MVCFramework.Middleware.Compression,
+  MVCFramework.Middleware.Session,
   PublicControllerU,
   PrivateControllerU,
   MVCFramework.Middleware.Authentication,
@@ -41,8 +42,6 @@ begin
   FMVC := TMVCEngine.Create(Self,
     procedure(Config: TMVCConfig)
     begin
-      // session timeout (0 means session cookie)
-      Config[TMVCConfigKey.SessionTimeout] := '0';
       // default content-type
       Config[TMVCConfigKey.DefaultContentType] := TMVCConstants.DEFAULT_CONTENT_TYPE;
       // default content charset
@@ -66,6 +65,7 @@ begin
     end);
   FMVC.AddController(TPublicController);
   FMVC.AddController(TPrivateController);
+  FMVC.AddMiddleware(UseMemorySessionMiddleware());
   FMVC.AddMiddleware(TMVCBasicAuthenticationMiddleware.Create(TAuthCriteria.Create));
 end;
 

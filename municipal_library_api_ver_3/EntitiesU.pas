@@ -170,9 +170,9 @@ type
   TUserWithPassword = class(TUser)
   private
     fPassword: string; { this field is not retrieved and not stored from/to the database }
-    [MVCTableField('pwd', [foWriteOnly])]
+    [MVCTableField('pwd', [foDoNotSelect])]
     fHashedPwd: string;
-    [MVCTableField('salt', [foWriteOnly])]
+    [MVCTableField('salt', [foDoNotSelect])]
     fSalt: string;
     [MVCTableField('iterations_count')]
     fIterationsCount: Integer;
@@ -191,10 +191,10 @@ type
   [MVCEntityActions([eaUpdate])]
   TPassword = class(TEntityBase)
   private
-    fPwd: string; { this field is not retrieved and not stored from/to the database }
-    [MVCTableField('pwd', [foWriteOnly])]
+    fPwd: string;
+    [MVCTableField('pwd', [foDoNotSelect])]
     fPwdHash: string;
-    [MVCTableField('salt', [foWriteOnly])]
+    [MVCTableField('salt', [foDoNotSelect])]
     fSalt: string;
     [MVCTableField('iterations_count')]
     fIterationsCount: Integer;

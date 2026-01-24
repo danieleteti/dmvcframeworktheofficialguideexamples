@@ -4,6 +4,7 @@ interface
 
 uses
   MVCFramework.Crypt.Utils,
+  MVCFramework.Middleware.Session,
   System.SysUtils,
   System.Classes,
   Web.HTTPApp,
@@ -42,8 +43,6 @@ begin
   FMVC := TMVCEngine.Create(Self,
     procedure(Config: TMVCConfig)
     begin
-      // session timeout (0 means session cookie)
-      Config[TMVCConfigKey.SessionTimeout] := '0';
       // default content-type
       Config[TMVCConfigKey.DefaultContentType] := TMVCConstants.DEFAULT_CONTENT_TYPE;
       // default content charset
@@ -71,6 +70,7 @@ begin
   FMVC.AddController(TLendingsController);
   FMVC.AddController(TUsersController);
   FMVC.AddController(TAuthorsController);
+  FMVC.AddMiddleware(UseMemorySessionMiddleware());
 
   var lConfigClaims: TJWTClaimsSetup := procedure(const JWT: TJWT)
     begin
