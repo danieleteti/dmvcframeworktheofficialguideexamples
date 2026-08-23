@@ -22,7 +22,6 @@ Some chapters need extra libraries:
 | Needed for | What |
 |---|---|
 | HTTPS (ch. 23) and asymmetric JWT (ch. 12) | TaurusTLS, plus the OpenSSL 3 runtime (`libcrypto-3.dll`, `libssl-3.dll`) next to the executable |
-| Swagger / OpenAPI (ch. 17) | delphi-swagdoc |
 | OpenID Connect (ch. 13) | an OpenID provider; the project is verified against Keycloak |
 
 ## Building
@@ -31,11 +30,12 @@ Add the framework to the library path, or pass it to msbuild:
 
 ```
 msbuild <Project>.dproj /t:Build /p:Config=Debug /p:Platform=Win32 ^
-  /p:DMVC="C:\DEV\dmvcframework\sources;C:\DEV\dmvcframework\lib\loggerpro;C:\DEV\dmvcframework\lib\dmustache"
+  /p:DMVC="C:\DEV\dmvcframework\sources;C:\DEV\dmvcframework\lib\loggerpro;C:\DEV\dmvcframework\lib\dmustache;C:\DEV\dmvcframework\lib\swagdoc"
 ```
 
-Append `C:\DLib\indy_extras\TaurusTLS\Source` to that list for the TLS
-chapters. `build_examples.bat` builds everything at once.
+`loggerpro`, `dmustache` and `swagdoc` are vendored inside the framework, so
+there is nothing extra to fetch for them. Append
+`C:\DLib\indy_extras\TaurusTLS\Source` to that list for the TLS chapters. `build_examples.bat` builds everything at once.
 
 ## Database
 
