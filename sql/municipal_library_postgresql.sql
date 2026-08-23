@@ -12,18 +12,28 @@ SET lock_timeout = 0;
 SET idle_in_transaction_session_timeout = 0;
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
-SELECT pg_catalog.set_config('search_path', 'public', false);
+SELECT pg_catalog.set_config('search_path', '', false);
 SET check_function_bodies = false;
 SET client_min_messages = warning;
 SET row_security = off;
 
 CREATE EXTENSION IF NOT exists pgcrypto;
 
-DROP TABLE if exists public.users cascade;
-DROP TABLE if exists public.lendings cascade;
-DROP TABLE if exists public.customers cascade;
-DROP TABLE if exists public.books cascade;
-DROP TABLE if exists public.authors cascade;
+ALTER TABLE ONLY public.lendings DROP CONSTRAINT lendings_users_fk CASCADE;
+ALTER TABLE ONLY public.lendings DROP CONSTRAINT lendings_customers_fk CASCADE;
+ALTER TABLE ONLY public.lendings DROP CONSTRAINT lendings_books_fk CASCADE;
+ALTER TABLE ONLY public.books DROP CONSTRAINT books_authors_fk CASCADE;
+ALTER TABLE ONLY public.users DROP CONSTRAINT users_pkey CASCADE;
+ALTER TABLE ONLY public.lendings DROP CONSTRAINT lendings_pkey CASCADE;
+ALTER TABLE ONLY public.customers DROP CONSTRAINT customers_pkey CASCADE;
+ALTER TABLE ONLY public.books DROP CONSTRAINT books_pkey CASCADE;
+ALTER TABLE ONLY public.authors DROP CONSTRAINT authors_pkey CASCADE;
+
+DROP TABLE if exists public.users;
+DROP TABLE if exists public.lendings;
+DROP TABLE if exists public.customers;
+DROP TABLE if exists public.books;
+DROP TABLE if exists public.authors;
 SET default_tablespace = '';
 
 SET default_with_oids = false;

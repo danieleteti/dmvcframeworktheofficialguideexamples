@@ -1,0 +1,54 @@
+{{# HOME PAGE - extends baselayout.html #}}
+{{extends "../baselayout.html"}}
+
+{{block "title"}}Home{{endblock}}
+
+{{block "body"}}
+
+{{# A macro is a reusable, parameterized fragment, called with {{>name(args)}}. #}}
+{{macro chip(text, variant)}}
+  <span class="badge brand-mono text-bg-{{:variant}}">{{:text}}</span>
+{{endmacro}}
+
+  <div class="hero">
+    <h1>{{:app_name}}</h1>
+    <p class="lead">
+      Server-side HTML, rendered by TemplatePro on DelphiMVCFramework.
+    </p>
+    <p class="mb-0">
+      {{>chip(dmvc_version, "primary")}}
+      {{>chip(current_date, "secondary")}}
+    </p>
+  </div>
+
+  <p class="section-label">What you are looking at</p>
+  <div class="row row-cols-1 row-cols-md-2 g-3">
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-header fw-semibold">A single layout</div>
+        <div class="card-body">
+          <p class="mb-0">
+            This page and the heroes pages all extend
+            <code>baselayout.html</code>. The header, footer and language
+            switch are defined once.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="card h-100">
+        <div class="card-header fw-semibold">A rendered list</div>
+        <div class="card-body">
+          <p>
+            The Heroes page loops over a list of objects, highlights the
+            active ones, and links to a detail page composed with a partial.
+          </p>
+          <a href="/web/heroes" class="btn btn-primary">
+            See the heroes &rarr;
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+{{endblock}}

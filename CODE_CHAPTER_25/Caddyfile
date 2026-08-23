@@ -1,0 +1,29 @@
+# ---------------------------------------------------------------------------
+# Caddy as a reverse proxy for DeployDemo, with automatic HTTPS.
+#
+# With a real domain, Caddy obtains and renews a Let's Encrypt certificate
+# on its own: no certbot, no cron, no manual renewal. Replace the site
+# address with your domain and Caddy provisions TLS the first time it runs.
+#
+#   caddy run --config Caddyfile
+# ---------------------------------------------------------------------------
+
+# Production: a real domain gets automatic HTTPS.
+# api.example.com {
+#     reverse_proxy app1:8123 app2:8123 {
+#         lb_policy       round_robin
+#         health_uri      /health
+#         health_interval 10s
+#     }
+# }
+
+# Local development: plain HTTP on port 80, fan out to the app pool and
+# use /health as the active health check so a dead instance is skipped.
+http://localhost {
+    reverse_proxy localhost:8123 localhost:8124 {
+        lb_policy       round_robin
+        health_uri      /health
+        health_interval 10s
+        health_timeout  3s
+    }
+}

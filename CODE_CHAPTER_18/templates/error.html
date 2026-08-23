@@ -1,0 +1,15 @@
+{{# ERROR PAGE - rendered by UseExceptionHandler('error', ...).
+   Variables set by the handler: status, statustext, error. #}}
+{{extends "baselayout.html"}}
+
+{{block "title"}}Error{{endblock}}
+
+{{block "body"}}
+  <div class="hero">
+    <h1>{{:status}} &middot; {{:statustext}}</h1>
+    <p class="lead">{{:error}}</p>
+  </div>
+  <div class="text-center mt-3">
+    <a href="/web" class="btn btn-primary">Back to Home &rarr;</a>
+  </div>
+{{endblock}}

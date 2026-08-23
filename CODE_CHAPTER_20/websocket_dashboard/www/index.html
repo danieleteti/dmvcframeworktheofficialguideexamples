@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DMVCFramework Live Dashboard</title>
+  <style>
+    :root { color-scheme: light; }
+    body { font-family: system-ui, Arial, sans-serif;
+           max-width: 820px; margin: 40px auto; padding: 0 16px;
+           color: #1d1d1f; }
+    h1 { font-size: 1.5rem; }
+    .status { display: inline-block; padding: 4px 10px;
+              border-radius: 4px; font-size: .85rem;
+              margin-bottom: 18px; }
+    .status.on  { background: #d4edda; color: #155724; }
+    .status.off { background: #f8d7da; color: #721c24; }
+    .cards { display: grid; gap: 18px;
+             grid-template-columns: repeat(3, 1fr); }
+    .card { border: 1px solid #e2e2e2; border-radius: 12px;
+            padding: 18px; background: #fff;
+            box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .label { font-size: .8rem; text-transform: uppercase;
+             letter-spacing: .04em; color: #6b6b6b; }
+    .value { font-size: 2.2rem; font-weight: 700;
+             margin: 6px 0; font-variant-numeric: tabular-nums; }
+    .bar { height: 10px; border-radius: 5px; background: #eee;
+           overflow: hidden; }
+    .bar > span { display: block; height: 100%;
+                  background: #0a58ca; width: 0;
+                  transition: width .4s ease; }
+    .bar.warn > span { background: #b35900; }
+    .bar.crit > span { background: #c0252b; }
+    .updated { margin-top: 18px; color: #888;
+               font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <h1>DMVCFramework Live Dashboard</h1>
+
+  <div id="status" class="status off">Connecting...</div>
+
+  <div class="cards">
+    <div class="card">
+      <div class="label">CPU</div>
+      <div class="value"><span id="cpuVal">--</span>%</div>
+      <div class="bar" id="cpuBar"><span></span></div>
+    </div>
+    <div class="card">
+      <div class="label">Memory</div>
+      <div class="value"><span id="memVal">--</span>%</div>
+      <div class="bar" id="memBar"><span></span></div>
+    </div>
+    <div class="card">
+      <div class="label">Requests</div>
+      <div class="value" id="reqVal">--</div>
+    </div>
+  </div>
+
+  <div class="updated">Last update: <span id="time">never</span></div>
+
+  <script>
+    // Connect to the WebSocket server port (8921), not the HTTP
+    // port that served this page (8919).
+    const WS_URL = "ws://" + location.hostname + ":8921/";
+
+    let ws = null;
+    let reconnectDelay = 1000;
+
+    function setStatus(on) {
+      const s = document.getElementById("status");
+      s.textContent = on ? "Live" : "Disconnected";
+      s.className = "status " + (on ? "on" : "off");
+    }
+
+    function gauge(barId, value) {
+      const bar = document.getElementById(barId);
+      bar.classList.remove("warn", "crit");
+      if (value >= 85) bar.classList.add("crit");
+      else if (value >= 60) bar.classList.add("warn");
+      bar.firstElementChild.style.width = value + "%";
+    }
+
+    function apply(data) {
+      document.getElementById("cpuVal").textContent = data.cpu;
+      document.getElementById("memVal").textContent = data.memory;
+      document.getElementById("reqVal").textContent =
+        data.requests.toLocaleString();
+      document.getElementById("time").textContent = data.time;
+      gauge("cpuBar", data.cpu);
+      gauge("memBar", data.memory);
+    }
+
+    function connect() {
+      ws = new WebSocket(WS_URL);
+
+      ws.onopen = function () {
+        reconnectDelay = 1000;
+        setStatus(true);
+      };
+
+      ws.onmessage = function (ev) {
+        // The server pushes a JSON document on every timer tick.
+        try { apply(JSON.parse(ev.data)); }
+        catch (e) { console.warn("Bad payload", ev.data); }
+      };
+
+      ws.onclose = function () {
+        setStatus(false);
+        ws = null;
+        // Auto-reconnect with a capped exponential backoff.
+        setTimeout(connect, reconnectDelay);
+        reconnectDelay = Math.min(reconnectDelay * 2, 10000);
+      };
+
+      ws.onerror = function () { setStatus(false); };
+    }
+
+    connect();
+  </script>
+</body>
+</html>

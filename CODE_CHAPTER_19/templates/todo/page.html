@@ -1,0 +1,6 @@
+{{# One extra page of rows, returned to the infinite-scroll sentinel.
+   It is the rows for this page followed by the next sentinel, so the
+   outerHTML swap on #todo-sentinel appends the rows and re-arms the
+   trigger in one shot. #}}
+{{include "_rows.html"}}
+{{include "_sentinel.html"}}

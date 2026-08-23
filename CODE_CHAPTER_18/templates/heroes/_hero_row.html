@@ -1,0 +1,12 @@
+{{# Partial: one table row for a hero, included inside the for loop #}}
+<tr {{if hero.Active}}class="table-primary"{{endif}}>
+  <td>{{:hero.@@index}}</td>
+  <td class="fw-semibold">{{:hero.Alias}}</td>
+  <td>{{:hero.RealName}}</td>
+  <td>{{:hero.Team|uppercase}}</td>
+  <td>{{:hero.Active|yesno}}</td>
+  <td class="text-end">
+    <a class="btn btn-sm btn-primary"
+       href="/web/heroes/{{:hero.ID}}?lang={{:lang}}">{{"details"|t}}</a>
+  </td>
+</tr>

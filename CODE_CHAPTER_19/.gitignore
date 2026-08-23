@@ -1,0 +1,14 @@
+# Build outputs
+Win32/
+Win64/
+*.dcu
+*.local
+*.identcache
+__history/
+__recovery/
+
+# Runtime artifacts produced next to the exe
+bin/*.exe
+bin/*.rsm
+bin/logs/
+bin/sessions/

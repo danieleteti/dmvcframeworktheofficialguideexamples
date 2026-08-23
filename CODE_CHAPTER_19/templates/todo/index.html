@@ -1,0 +1,48 @@
+{{# Full Todo page. The header/footer chrome is pulled in only when the
+   ispage flag is True (a normal browser navigation). The list itself is
+   the same _rows.html partial the HTMX fragments reuse. #}}
+{{if ispage}}{{include "../partials/header.html"}}{{endif}}
+
+  <div class="hero">
+    <h1>{{:app_name}}</h1>
+    <p class="lead">Add, complete, and delete todos. No page reloads.</p>
+  </div>
+
+  {{# ---- Add form (its own fragment, reused on validation errors) ---- #}}
+  <div id="todo-form-wrapper">
+    {{include "form.html"}}
+  </div>
+
+  {{# ---- Filter bar ---- #}}
+  <div class="btn-group mb-3" role="group" id="todo-filter">
+    <button type="button"
+      class="btn btn-sm {{if filter|eq,"all"}}btn-primary{{else}}btn-outline-primary{{endif}}"
+      hx-get="/web/todos?filter=all"
+      hx-target="#todo-list-wrapper"
+      hx-swap="innerHTML"
+      hx-indicator="#list-spinner">All</button>
+    <button type="button"
+      class="btn btn-sm {{if filter|eq,"active"}}btn-primary{{else}}btn-outline-primary{{endif}}"
+      hx-get="/web/todos?filter=active"
+      hx-target="#todo-list-wrapper"
+      hx-swap="innerHTML"
+      hx-indicator="#list-spinner">Active</button>
+    <button type="button"
+      class="btn btn-sm {{if filter|eq,"completed"}}btn-primary{{else}}btn-outline-primary{{endif}}"
+      hx-get="/web/todos?filter=completed"
+      hx-target="#todo-list-wrapper"
+      hx-swap="innerHTML"
+      hx-indicator="#list-spinner">Completed</button>
+    <span class="ms-3 align-self-center text-secondary small"
+      id="list-spinner">
+      <span class="spinner-border spinner-border-sm htmx-indicator"
+        role="status" aria-hidden="true"></span>
+    </span>
+  </div>
+
+  {{# ---- List (swapped by filter, add, toggle, delete) ---- #}}
+  <div id="todo-list-wrapper">
+    {{include "list.html"}}
+  </div>
+
+{{if ispage}}{{include "../partials/footer.html"}}{{endif}}

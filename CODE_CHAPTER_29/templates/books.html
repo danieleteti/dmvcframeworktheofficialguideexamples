@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Municipal Library</title>
+  <style>
+    body { font-family: sans-serif; margin: 2rem; }
+    table { border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: .4rem .8rem; text-align: left; }
+    th { background: #f3f3f3; }
+  </style>
+</head>
+<body>
+  <h1>Books</h1>
+  {{if books}}
+  <table>
+    <thead>
+      <tr><th>#</th><th>Title</th><th>Author #</th></tr>
+    </thead>
+    <tbody>
+      {{for book in books}}
+      <tr>
+        <td>{{:book.ID}}</td>
+        <td>{{:book.Title}}</td>
+        <td>{{:book.AuthorID}}</td>
+      </tr>
+      {{endfor}}
+    </tbody>
+  </table>
+  {{endif}}
+</body>
+</html>

@@ -1,0 +1,53 @@
+# ---------------------------------------------------------------------------
+# docker-compose: two DeployDemo instances behind an nginx reverse proxy,
+# plus a shared PostgreSQL database. This is the topology of diagram D1:
+# client -> proxy (TLS) -> app1 / app2 -> shared db.
+#
+#   docker compose up --build
+# ---------------------------------------------------------------------------
+services:
+  app1:
+    build: .
+    expose:
+      - "8123"
+    environment:
+      dmvc.server.port: "8123"
+      dmvc.server.name: "DeployDemo-1"
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  app2:
+    build: .
+    expose:
+      - "8123"
+    environment:
+      dmvc.server.port: "8123"
+      dmvc.server.name: "DeployDemo-2"
+    depends_on:
+      - db
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app1
+      - app2
+    restart: unless-stopped
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: deploydemo
+      POSTGRES_USER: deploy
+      POSTGRES_PASSWORD: change-me-in-production
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  dbdata:

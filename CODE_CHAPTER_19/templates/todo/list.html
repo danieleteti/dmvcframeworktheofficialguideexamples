@@ -1,0 +1,21 @@
+{{# List fragment: the rows plus an active-count badge. Returned both
+   when a filter button is clicked and after a todo is added. The badge
+   also reloads itself whenever a todoChanged event fires on the body,
+   so toggling or deleting a single row keeps the count honest. #}}
+<ul class="list-group" id="todo-list">
+  {{if !todos}}
+  <li class="list-group-item text-center text-secondary">
+    Nothing here yet.
+  </li>
+  {{endif}}
+  {{include "_rows.html"}}
+  {{include "_sentinel.html"}}
+</ul>
+
+<p class="text-secondary small mt-2"
+   id="active-count"
+   hx-get="/web/todos/count"
+   hx-trigger="todoChanged from:body"
+   hx-swap="innerHTML">
+  {{:active_count}} item(s) left
+</p>

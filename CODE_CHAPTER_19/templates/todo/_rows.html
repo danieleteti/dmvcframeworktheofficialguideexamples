@@ -1,0 +1,24 @@
+{{# Partial: the todo rows. No extends, no chrome. Included by both the
+   full page (todo/index.html) and the list fragment (todo/list.html), so
+   the row markup lives in exactly one place. #}}
+{{for todo in todos}}
+  <li class="list-group-item d-flex align-items-center"
+      id="todo-{{:todo.id}}">
+    <input class="form-check-input me-3" type="checkbox"
+           {{if todo.done}}checked{{endif}}
+           hx-put="/web/todos/{{:todo.id}}/toggle"
+           hx-target="#todo-{{:todo.id}}"
+           hx-swap="outerHTML">
+    <span class="flex-grow-1 {{if todo.done}}text-decoration-line-through text-secondary{{endif}}">
+      {{:todo.title}}
+    </span>
+    <button type="button"
+            class="btn btn-sm btn-outline-danger"
+            hx-delete="/web/todos/{{:todo.id}}"
+            hx-target="#todo-{{:todo.id}}"
+            hx-swap="outerHTML"
+            hx-confirm="Delete this todo?">
+      &times;
+    </button>
+  </li>
+{{endfor}}

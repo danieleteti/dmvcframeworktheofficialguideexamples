@@ -1,0 +1,27 @@
+{{# Add-todo form. On success the action returns the refreshed list and
+   swaps it into #todo-list-wrapper. On a validation error the action
+   retargets the swap to #todo-form-wrapper and returns THIS fragment
+   again, now carrying title_value and title_error so the field shows
+   the message inline. #}}
+<form hx-post="/web/todos"
+      hx-target="#todo-list-wrapper"
+      hx-swap="innerHTML"
+      hx-indicator="#add-spinner"
+      hx-on::after-request="if(event.detail.successful) this.reset()"
+      class="mb-4">
+  <div class="input-group has-validation">
+    <input type="text" name="title"
+           class="form-control {{if title_error}}is-invalid{{endif}}"
+           placeholder="What needs doing?"
+           value="{{:title_value}}"
+           autocomplete="off">
+    <button class="btn btn-primary" type="submit">
+      Add
+      <span class="spinner-border spinner-border-sm htmx-indicator"
+        id="add-spinner" role="status" aria-hidden="true"></span>
+    </button>
+    {{if title_error}}
+    <div class="invalid-feedback">{{:title_error}}</div>
+    {{endif}}
+  </div>
+</form>
