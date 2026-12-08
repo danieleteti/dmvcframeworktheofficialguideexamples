@@ -22,28 +22,19 @@ type
   [MVCPath('/api/books')]
   TBooksController = class(TMVCController)
   public
-    // List: a functional action that returns a TDataSet.
-    // DMVCFramework serializes every row, keeping the
-    // snake_case field names coming from PostgreSQL.
     [MVCPath]
     [MVCHTTPMethod([httpGET])]
     function GetBooks: TDataSet;
 
-    // Read one: ObjectDict + dstSingleRecord wraps a single
-    // row inside a "data" envelope.
     [MVCPath('/($ID)')]
     [MVCHTTPMethod([httpGET])]
     function GetBookByID(const ID: Integer): IMVCObjectDictionary;
 
-    // CSV export of the same collection, tied back to the
-    // Renders chapter. Uses TDataSetHelper.AsCSV.
     [MVCPath('/csv')]
     [MVCHTTPMethod([httpGET])]
     [MVCProduces(TMVCMediaType.TEXT_CSV)]
     procedure ExportBooksAsCSV;
 
-    // Higher-order functions (Filter / Map / Reduce) over a
-    // dataset, shaping the result before returning it.
     [MVCPath('/stats')]
     [MVCHTTPMethod([httpGET])]
     function GetBooksStats: IMVCObjectDictionary;
@@ -75,22 +66,15 @@ uses
   MVCFramework.DataSet.Utils,
   ConnectionU;
 
-{ TBooksController }
-
 function TBooksController.GetBooks: TDataSet;
 var
   lQry: TFDQuery;
 begin
-  // The query owns its connection. DMVCFramework auto-serializes
-  // and auto-frees the returned dataset, releasing the connection
-  // with it. Field names stay snake_case, exactly as the columns.
   lQry := NewLibraryQuery;
   try
     lQry.Open('SELECT id, author_id, title, pub_year ' +
       'FROM books ORDER BY title');
   except
-    // Until Result is assigned the framework knows nothing about the
-    // query, so a failing Open would leak it and its connection.
     lQry.Free;
     raise;
   end;
@@ -113,8 +97,6 @@ begin
     lQry.Free;
     raise;
   end;
-  // ObjectDict owns the dataset and frees it after serialization,
-  // taking the connection (a child component) down with it.
   Result := ObjectDict()
     .Add('data', lQry, nil, dstSingleRecord);
 end;
@@ -131,9 +113,6 @@ begin
       lQry.Connection := lConn;
       lQry.Open('SELECT id, author_id, title, pub_year ' +
         'FROM books ORDER BY title');
-      // TDataSetHelper turns the whole dataset into CSV text
-      // honoring the chosen export preset (Default, Excel,
-      // RFC4180).
       ContentType := TMVCMediaType.TEXT_CSV;
       Render(lQry.AsCSV(TMVCCSVExportSettings.Default));
     finally
@@ -151,10 +130,6 @@ var
   lModern: TList<Integer>;
   lYear, lSum, lCount: Integer;
 begin
-  // None of these three objects is the response: this action returns an
-  // interface. ToFree hands them to the controller's per-action free list,
-  // which the framework drains in a finally whether the action returns
-  // normally or raises. That is what replaces the try/finally nest.
   lQry := ToFree<TFDQuery>(NewLibraryQuery);
   lQry.Open('SELECT pub_year FROM books ' +
     'WHERE pub_year IS NOT NULL');
@@ -164,28 +139,21 @@ begin
   ToFree(lYears);
   ToFree(lModern);
 
-  // 1) Map: pull each publication year out of the dataset
-  //    into a plain list of integers.
   while not lQry.Eof do
   begin
     lYears.Add(lQry.FieldByName('pub_year').AsInteger);
     lQry.Next;
   end;
 
-  // 2) Filter: keep only the books published from 1800 on.
   for lYear in lYears do
     if lYear >= 1800 then
       lModern.Add(lYear);
 
-  // 3) Reduce: fold the modern years into a sum, then
-  //    compute the average on the server side.
   lSum := 0;
   lCount := lModern.Count;
   for lYear in lModern do
     lSum := lSum + lYear;
 
-  // ObjectDict() and NOT ObjectDict(False): the JSON object built here
-  // belongs to nobody else, so the dictionary has to own and free it.
   Result := ObjectDict()
     .Add('data', StrToJSONObject(Format(
       '{"total_books": %d, "books_since_1800": %d, ' +

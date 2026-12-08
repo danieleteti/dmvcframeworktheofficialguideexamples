@@ -45,7 +45,7 @@ begin
       Config[TMVCConfigKey.AllowUnhandledAction] :=
         dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
       Config[TMVCConfigKey.LoadSystemControllers] :=
-        dotEnv.Env('dmvc.load_system_controllers', 'true');
+        dotEnv.Env('dmvc.load_system_controllers', 'false');
       Config[TMVCConfigKey.ExposeServerSignature] :=
         dotEnv.Env('dmvc.expose_server_signature', 'false');
       Config[TMVCConfigKey.ExposeXPoweredBy] :=
@@ -66,7 +66,7 @@ end;
 begin
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger; must run before any LogI call
+  Boot;
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
   try
     RunServer(dotEnv.Env('dmvc.server.port', 8112));

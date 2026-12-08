@@ -79,15 +79,14 @@ begin
 end;
 
 begin
-  // ReportMemoryLeaksOnShutdown := True;
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
   try
-    CreatePostgresConnectionDef; // register the FireDAC PG conn def
-    SeedDemoUsers;               // ensure the two demo users exist
+    CreatePostgresConnectionDef;
+    SeedDemoUsers;
     RunServer(dotEnv.Env('dmvc.server.port', 8103));
   except
     on E: Exception do

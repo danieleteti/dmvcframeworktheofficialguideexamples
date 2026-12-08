@@ -1,10 +1,3 @@
-# ---------------------------------------------------------------------------
-# docker-compose: two DeployDemo instances behind an nginx reverse proxy,
-# plus a shared PostgreSQL database. This is the topology of diagram D1:
-# client -> proxy (TLS) -> app1 / app2 -> shared db.
-#
-#   docker compose up --build
-# ---------------------------------------------------------------------------
 services:
   app1:
     build: .

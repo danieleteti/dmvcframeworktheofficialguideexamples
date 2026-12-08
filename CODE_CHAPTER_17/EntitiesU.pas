@@ -14,11 +14,10 @@ interface
 
 uses
   System.Generics.Collections,
-  MVCFramework.Serializer.Commons;
+  MVCFramework.Serializer.Commons,
+  MVCFramework.Swagger.Commons;
 
 type
-  // A plain class model. The Swagger middleware turns its
-  // published properties into an OpenAPI schema.
   [MVCNameCase(ncLowerCase)]
   TBook = class
   private
@@ -37,21 +36,67 @@ type
 
   TBooks = TObjectList<TBook>;
 
-  // A record used as a request body. Its fields become the
-  // schema properties of the documented request.
   TBookRequest = record
     Title: string;
     Author: string;
     Year: Integer;
   end;
 
-  // A record returned as a response. Its fields become the
-  // schema properties of the documented 200 response.
   TLoanReceipt = record
     BookID: Integer;
     Title: string;
     Borrower: string;
     DueInDays: Integer;
+  end;
+
+  [MVCNameCase(ncLowerCase)]
+  TBookImport = class
+  private
+    fTitle: string;
+    fAuthor: string;
+    fISBN: string;
+    fYear: Integer;
+    fPublishedOn: TDate;
+    fCatalogedAt: TDateTime;
+  public
+    [MVCSwagMaxLength(200)]
+    property Title: string read fTitle write fTitle;
+    property Author: string read fAuthor write fAuthor;
+    [MVCSwagExample('"9780201616224"')]
+    [MVCSwagFormat('isbn13')]
+    [MVCSwagPattern('^97[89][0-9]{10}$')]
+    property ISBN: string read fISBN write fISBN;
+    [MVCSwagExample('1999')]
+    [MVCSwagMinimum(1450)]
+    [MVCSwagMaximum(2100)]
+    property Year: Integer read fYear write fYear;
+    property PublishedOn: TDate read fPublishedOn write fPublishedOn;
+    property CatalogedAt: TDateTime read fCatalogedAt
+      write fCatalogedAt;
+  end;
+
+  TBookImports = TObjectList<TBookImport>;
+
+  [MVCNameCase(ncLowerCase)]
+  [MVCSwagExampleFromFields]
+  TBookPatch = class
+  private
+    fTitle: string;
+    fAuthor: string;
+    fAvailable: Boolean;
+  public
+    property Title: string read fTitle write fTitle;
+    property Author: string read fAuthor write fAuthor;
+    [MVCSwagExample('false')]
+    property Available: Boolean read fAvailable write fAvailable;
+  end;
+
+  [MVCNameCase(ncLowerCase)]
+  TBookQuery = class
+  private
+    fAuthor: string;
+  public
+    property Author: string read fAuthor write fAuthor;
   end;
 
 function SampleBooks: TBooks;

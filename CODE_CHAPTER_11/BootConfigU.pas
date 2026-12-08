@@ -10,25 +10,25 @@
 
 unit BootConfigU;
 
-// Startup configuration: dotEnv, LoggerPro, DMVC profiler and the FireDAC
-// PostgreSQL connection definition used by MVCActiveRecord.
-// Call Boot once, before any LogI/LogW/LogE call.
-
 interface
+
+uses
+  System.SysUtils;
 
 procedure Boot;
 
 const
-  // The FireDAC connection-definition name the ActiveRecord middleware
-  // hands out to every request.
   CON_DEF_NAME = 'municipal_library';
+
+var
+  DefineConnection: TProc;
 
 implementation
 
 uses
-  System.SysUtils,
   System.Classes,
   FireDAC.Comp.Client,
+  MVCFramework.ActiveRecord,
   LoggerPro,
   LoggerPro.Builder,
   LoggerPro.ConsoleAppender,
@@ -36,9 +36,8 @@ uses
   MVCFramework.Logger.ColorConsoleRenderer,
   MVCFramework.DotEnv,
   MVCFramework.Commons,
+  MVCFramework.RQL.Parser,
   MVCFramework.Logger;
-
-{ --- private ---------------------------------------------------------------- }
 
 procedure ConfigDotEnv;
 begin
@@ -76,7 +75,7 @@ end;
 
 procedure ConfigProfiler;
 begin
-{$IF CompilerVersion >= 34} //SYDNEY+
+{$IF CompilerVersion >= 34}
   if dotEnv.Env('dmvc.profiler.enabled', False) then
   begin
     Profiler.ProfileLogger := Log;
@@ -92,6 +91,11 @@ procedure ConfigDatabase;
 var
   lParams: TStringList;
 begin
+  if Assigned(DefineConnection) then
+  begin
+    DefineConnection();
+    Exit;
+  end;
   lParams := TStringList.Create;
   try
     lParams.Add('DriverID=PG');
@@ -101,7 +105,6 @@ begin
       dotEnv.Env('db.database', 'municipal_library'));
     lParams.Add('User_Name=' + dotEnv.Env('db.username', 'postgres'));
     lParams.Add('Password=' + dotEnv.Env('db.password', 'postgres'));
-    // PostgreSQL/FireDAC GUID byte order (see RSP-19755).
     lParams.Add('GUIDEndian=Big');
     lParams.Add('Pooled=True');
     lParams.Add('POOL_MaximumItems=50');
@@ -112,50 +115,31 @@ begin
 end;
 
 procedure MigrateSchema;
-var
-  lConn: TFDConnection;
 begin
-  // Same self-provisioning approach as Chapter 9: every statement is
-  // idempotent, so pointing the project at a clean municipal_library is all
-  // the setup there is. What this chapter needs on top of the canonical
-  // schema is the operational tier: audit columns, a soft-delete sentinel
-  // and one table holding two kinds of row.
-  lConn := TFDConnection.Create(nil);
+  ActiveRecordConnectionsRegistry.AddDefaultConnection(CON_DEF_NAME);
   try
-    lConn.ConnectionDefName := CON_DEF_NAME;
-    lConn.Open;
 
-    // Chapter 9 already extends books; repeated here so this project runs
-    // on its own, against a database Chapter 9 never touched.
-    lConn.ExecSQL('ALTER TABLE books ADD COLUMN IF NOT EXISTS ' +
+    TMVCActiveRecord.ExecSQL('ALTER TABLE books ADD COLUMN IF NOT EXISTS ' +
       'objversion integer NOT NULL DEFAULT 0');
-    lConn.ExecSQL('ALTER TABLE books ADD COLUMN IF NOT EXISTS ' +
+    TMVCActiveRecord.ExecSQL('ALTER TABLE books ADD COLUMN IF NOT EXISTS ' +
       'created_at timestamptz NOT NULL DEFAULT now()');
-    lConn.ExecSQL('ALTER TABLE books ADD COLUMN IF NOT EXISTS ' +
+    TMVCActiveRecord.ExecSQL('ALTER TABLE books ADD COLUMN IF NOT EXISTS ' +
       'title_upper varchar(100) GENERATED ALWAYS AS (upper(title)) STORED');
 
-    // The audit tier on customers. created_at and updated_at are NOT NULL
-    // with a default so rows that predate this migration get a value;
-    // created_by and updated_by stay nullable, because for those rows there
-    // is no honest answer.
-    lConn.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
+    TMVCActiveRecord.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
       'email varchar(120)');
-    lConn.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
+    TMVCActiveRecord.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
       'created_at timestamptz NOT NULL DEFAULT now()');
-    lConn.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
+    TMVCActiveRecord.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
       'updated_at timestamptz NOT NULL DEFAULT now()');
-    lConn.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
+    TMVCActiveRecord.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
       'created_by varchar(50)');
-    lConn.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
+    TMVCActiveRecord.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
       'updated_by varchar(50)');
-    // The soft-delete sentinel. Nullable by definition: NULL means alive.
-    lConn.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
+    TMVCActiveRecord.ExecSQL('ALTER TABLE customers ADD COLUMN IF NOT EXISTS ' +
       'deleted_at timestamptz');
 
-    // notices: one table, two kinds of notice, told apart by notice_kind.
-    // The kind-specific columns are nullable because a reservation notice
-    // has no days_late and an overdue notice has no hold_until.
-    lConn.ExecSQL(
+    TMVCActiveRecord.ExecSQL(
       'CREATE TABLE IF NOT EXISTS notices (' +
       '  id integer GENERATED BY DEFAULT AS IDENTITY,' +
       '  notice_kind varchar(20) NOT NULL,' +
@@ -166,8 +150,7 @@ begin
       '  hold_until date,' +
       '  CONSTRAINT notices_pkey PRIMARY KEY (id))');
 
-    // Subject tags, from Chapter 9, for the atomic upsert.
-    lConn.ExecSQL(
+    TMVCActiveRecord.ExecSQL(
       'CREATE TABLE IF NOT EXISTS book_tags (' +
       '  book_id integer NOT NULL REFERENCES books(id) ' +
       '    ON DELETE CASCADE,' +
@@ -175,14 +158,26 @@ begin
       '  assigned_by varchar(50) NOT NULL DEFAULT ''catalog'',' +
       '  PRIMARY KEY (book_id, tag))');
 
+    TMVCActiveRecord.ExecSQL(
+      'CREATE TABLE IF NOT EXISTS library_cards (' +
+      '  id uuid NOT NULL DEFAULT gen_random_uuid(),' +
+      '  customer_id integer NOT NULL REFERENCES customers(id),' +
+      '  issued_at timestamptz NOT NULL DEFAULT now(),' +
+      '  CONSTRAINT library_cards_pkey PRIMARY KEY (id))');
+
     LogI('Schema migration applied: customers extended with email, ' +
-      'audit columns and deleted_at; notices and book_tags created');
+      'audit columns and deleted_at; notices, book_tags and ' +
+      'library_cards created');
   finally
-    lConn.Free;
+    ActiveRecordConnectionsRegistry.RemoveDefaultConnection;
   end;
 end;
 
-{ --- public ----------------------------------------------------------------- }
+procedure ConfigRQL;
+begin
+  TRQLCompiler.AllowUnmappedRQLFields :=
+    dotEnv.Env('rql.allow_unmapped_fields', True);
+end;
 
 procedure Boot;
 begin
@@ -190,6 +185,7 @@ begin
   ConfigLogger;
   ConfigProfiler;
   ConfigDatabase;
+  ConfigRQL;
   MigrateSchema;
 end;
 

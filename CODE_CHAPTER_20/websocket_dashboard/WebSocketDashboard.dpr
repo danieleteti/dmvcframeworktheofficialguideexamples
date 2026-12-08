@@ -32,10 +32,6 @@ uses
 var
   gMetrics: TMetrics;
 
-// The dashboard has no inbound traffic to speak of. The server
-// drives the conversation: every PeriodicMessageInterval ms the
-// framework calls OnPeriodicMessage once per connected client and
-// we hand back the JSON to push.
 procedure ConfigureWebSocket(AServer: TMVCWebSocketServer);
 begin
   AServer.OnLog := procedure(const AMessage: string)
@@ -46,7 +42,6 @@ begin
   AServer.OnClientConnect := procedure(AClient: TWebSocketClient)
     begin
       LogI('Dashboard client connected: ' + AClient.ClientId);
-      // Send one sample immediately so the page is never blank.
       AClient.SendText(gMetrics.Sample);
     end;
 
@@ -55,62 +50,59 @@ begin
       LogI('Dashboard client gone: ' + AClient.ClientId);
     end;
 
-  // The timer fires for each client; the out parameter is the text
-  // to deliver. Return an empty string to skip a tick.
   AServer.OnPeriodicMessage := procedure(AClient: TWebSocketClient;
     out AMessage: string)
     begin
       AMessage := gMetrics.Sample;
     end;
 
-  // Push roughly every two seconds for every connected client.
   AServer.PeriodicMessageInterval := 2000;
 end;
 
 procedure RunServer(AHttpPort, AWebSocketPort: Integer);
 var
-  LEngine: TMVCEngine;
-  LServer: IMVCServer;
-  LWSServer: TMVCWebSocketServer;
+  lEngine: TMVCEngine;
+  lServer: IMVCServer;
+  lWSServer: TMVCWebSocketServer;
 begin
-  LEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  lEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.DefaultContentType] :=
+      AConfig[TMVCConfigKey.DefaultContentType] :=
         dotEnv.Env('dmvc.default.content_type',
         TMVCConstants.DEFAULT_CONTENT_TYPE);
-      Config[TMVCConfigKey.DefaultContentCharset] :=
+      AConfig[TMVCConfigKey.DefaultContentCharset] :=
         dotEnv.Env('dmvc.default.content_charset',
         TMVCConstants.DEFAULT_CONTENT_CHARSET);
-      Config[TMVCConfigKey.AllowUnhandledAction] :=
+      AConfig[TMVCConfigKey.AllowUnhandledAction] :=
         dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
-      Config[TMVCConfigKey.LoadSystemControllers] :=
+      AConfig[TMVCConfigKey.LoadSystemControllers] :=
         dotEnv.Env('dmvc.load_system_controllers', 'false');
-      Config[TMVCConfigKey.ExposeServerSignature] :=
+      AConfig[TMVCConfigKey.ExposeServerSignature] :=
         dotEnv.Env('dmvc.expose_server_signature', 'false');
-      Config[TMVCConfigKey.ExposeXPoweredBy] :=
+      AConfig[TMVCConfigKey.ExposeXPoweredBy] :=
         dotEnv.Env('dmvc.expose_x_powered_by', 'true');
     end);
   try
-    ConfigureEngine(LEngine);
+    ConfigureEngine(lEngine);
 
-    LWSServer := TMVCWebSocketServer.Create(AWebSocketPort);
+    lWSServer := TMVCWebSocketServer.Create(AWebSocketPort);
     try
-      ConfigureWebSocket(LWSServer);
-      LWSServer.Active := True;
+      ConfigureWebSocket(lWSServer);
+      lWSServer.Active := True;
       LogI(Format('WebSocket server on ws://localhost:%d/',
         [AWebSocketPort]));
 
-      LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
+      lServer := TMVCServerFactory.CreateIndyDirect(lEngine);
       LogI(Format('Dashboard on http://localhost:%d/',
         [AHttpPort]));
-      LServer.RunAndWait(AHttpPort);
-      LServer := nil;
+      lServer.RunAndWait(AHttpPort);
+      lServer := nil;
     finally
-      LWSServer.Free;
+      lWSServer.Free;
     end;
   finally
-    LEngine.Free;
+    lEngine.Free;
   end;
 end;
 

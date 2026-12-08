@@ -10,16 +10,6 @@
 
 unit EngineConfigU;
 
-// Engine configuration shared by every deployment target in this chapter.
-// The console entry point (DeployDemo.dpr) and the Windows Service variant
-// (DeployServiceU.pas) both call ConfigureEngine, so the API they expose is
-// byte-for-byte identical. Only the way the engine reaches the network
-// differs.
-//
-// Authentication is intentionally left out of this deployment demo so the
-// /health endpoint is freely pollable by orchestrators and reverse proxies.
-// JWT is covered in Chapter 12.
-
 interface
 
 uses
@@ -34,19 +24,24 @@ uses
   Controllers.HealthU,
   Controllers.PeopleU,
   MVCFramework.Commons,
-  MVCFramework.Middleware.CORS,
-  MVCFramework.Middleware.Compression;
+  MVCFramework.Filters,
+  MVCFramework.Filters.APIGuard;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
+var
+  lGuard: IMVCAPIGuard;
 begin
-  // Controllers
   AEngine.AddController(THomeController);
   AEngine.AddController(THealthController);
   AEngine.AddController(TPeopleController);
 
-  // Middleware
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  AEngine.AddMiddleware(TMVCCORSMiddleware.Create);
+  lGuard := TMVCAPIGuard.Create;
+  lGuard.UseClientIp := MVCTrustProxyForwardedHeaders;
+
+  AEngine
+    .Use(APIGuardHTTPFilter(lGuard))
+    .Use(CompressionHTTPFilter())
+    .Use(CORSHTTPFilter());
 end;
 
 end.

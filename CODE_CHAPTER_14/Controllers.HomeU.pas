@@ -13,12 +13,15 @@ unit Controllers.HomeU;
 interface
 
 uses
+  System.SysUtils,
   MVCFramework,
   MVCFramework.Commons,
   MVCFramework.Serializer.Commons,
   System.Generics.Collections;
 
 type
+  EBookNotFound = class(Exception);
+
   [MVCPath('/api')]
   THomeController = class(TMVCController)
   public
@@ -27,23 +30,31 @@ type
     [MVCProduces(TMVCMediaType.TEXT_HTML)]
     function Index: String;
 
-    // A cheap endpoint, used to demonstrate rate limiting.
     [MVCPath('/ping')]
     [MVCHTTPMethod([httpGET])]
+    [MVCProduces(TMVCMediaType.TEXT_PLAIN)]
     function Ping: String;
 
-    // An "expensive" GET, used to demonstrate the LRU
-    // response cache. The artificial delay makes the cache
-    // benefit obvious.
+    [MVCPath('/catalog')]
+    [MVCHTTPMethod([httpGET])]
+    function GetCatalog: TMVCStringDictionary;
+
+    [MVCPath('/books/($ID)')]
+    [MVCHTTPMethod([httpGET])]
+    function GetBook(ID: Integer): TMVCStringDictionary;
+
     [MVCPath('/report')]
     [MVCHTTPMethod([httpGET])]
     function GetReport: TObject;
+
+    [MVCPath('/client-address')]
+    [MVCHTTPMethod([httpGET])]
+    function GetClientAddress: TMVCStringDictionary;
   end;
 
 implementation
 
 uses
-  System.SysUtils,
   System.DateUtils,
   System.Classes,
   System.JSON,
@@ -62,18 +73,43 @@ begin
   Result := 'pong';
 end;
 
+function THomeController.GetCatalog: TMVCStringDictionary;
+var
+  I: Integer;
+begin
+  Result := TMVCStringDictionary.Create;
+  for I := 1 to 40 do
+    Result.Add(Format('book%.2d', [I]),
+      Format('Title of the book number %d of the catalog', [I]));
+end;
+
+function THomeController.GetBook(ID: Integer): TMVCStringDictionary;
+begin
+  if (ID < 1) or (ID > 40) then
+    raise EBookNotFound.CreateFmt('Book %d is not in the catalog', [ID]);
+  Result := StrDict(['id', 'title'],
+    [ID.ToString,
+     Format('Title of the book number %d of the catalog', [ID])]);
+end;
+
 function THomeController.GetReport: TObject;
 var
   lResult: TJSONObject;
 begin
-  // Simulate an expensive computation (slow query,
-  // aggregation, and so on).
   Sleep(1500);
   lResult := TJSONObject.Create;
   lResult.AddPair('report', 'expensive-result');
   lResult.AddPair('generatedAt',
     FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now));
   Result := lResult;
+end;
+
+function THomeController.GetClientAddress: TMVCStringDictionary;
+begin
+  Context.Response.SetCustomHeader('Cache-Control', 'no-store');
+  Result := StrDict(
+    ['clientIp', 'peerIp'],
+    [Context.Request.ClientIp, Context.Request.PeerIp]);
 end;
 
 end.

@@ -19,9 +19,6 @@ uses
   MVCFramework.Commons;
 
 type
-  // Minimal authentication handler used by the chapter examples.
-  // Only the /api/secret resource demands a valid Bearer token; all
-  // the other endpoints stay open so the demo can hit them freely.
   TSampleAuth = class(TInterfacedObject, IMVCAuthenticationHandler)
   protected
     procedure OnRequest(
@@ -46,15 +43,12 @@ type
 
 implementation
 
-{ TSampleAuth }
-
 procedure TSampleAuth.OnRequest(
   const AContext: TWebContext;
   const ControllerQualifiedClassName: string;
   const ActionName: string;
   var AuthenticationRequired: Boolean);
 begin
-  // Protect only the GetSecret action.
   AuthenticationRequired := SameText(ActionName, 'GetSecret');
 end;
 
@@ -66,7 +60,6 @@ procedure TSampleAuth.OnAuthentication(
   var IsValid: Boolean;
   const SessionData: TSessionData);
 begin
-  // Demo credentials only: username must equal password. Never ship this.
   IsValid := (not UserName.IsEmpty) and UserName.Equals(Password);
   if IsValid then
     UserRoles.Add('user');

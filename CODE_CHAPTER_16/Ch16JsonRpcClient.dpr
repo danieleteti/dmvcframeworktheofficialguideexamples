@@ -42,7 +42,6 @@ var
 begin
   lNotif := Executor.CreateNotification('RegisterVisit');
   lNotif.Params.Add('Natasha');
-  // A notification returns no result: fire and forget.
   Executor.ExecuteNotification('/jsonrpc', lNotif);
   WriteLn('Notification RegisterVisit(Natasha) sent');
 end;
@@ -55,8 +54,6 @@ begin
   lReq := Executor.CreateRequest('Divide', 2);
   lReq.Params.Add(10);
   lReq.Params.Add(0);
-  // When the server answers with an error object, the executor
-  // raises EMVCJSONRPCRemoteException carrying code and message.
   try
     lResp := Executor.ExecuteRequest('/jsonrpc', lReq);
   except
@@ -73,14 +70,12 @@ var
   lEmpty: TStringStream;
   lJSON: TJDOJsonObject;
 begin
-  // POST credentials to /login and read the JWT from the response.
   lHttp := THTTPClient.Create;
   lEmpty := TStringStream.Create('');
   try
     lHttp.CustomHeaders['jwtusername'] := 'admin';
     lHttp.CustomHeaders['jwtpassword'] := 'admin';
     lResp := lHttp.Post(BASE_URL + '/login', lEmpty);
-    // The JWT middleware returns the token in the JSON body.
     lJSON := TJDOJsonObject.Parse(lResp.ContentAsString)
       as TJDOJsonObject;
     try
@@ -94,21 +89,30 @@ begin
   end;
 end;
 
-procedure DemoAuthenticated(const Token: String);
+procedure DemoSecretIdentity(const Executor: IMVCJSONRPCExecutor);
 var
-  lExecutor: IMVCJSONRPCExecutor;
   lReq: IJSONRPCRequest;
   lResp: IJSONRPCResponse;
 begin
+  lReq := Executor.CreateRequest('GetSecretIdentity', 3);
+  lReq.Params.Add('Hulk');
+  try
+    lResp := Executor.ExecuteRequest('/jsonrpc', lReq);
+    WriteLn('GetSecretIdentity(Hulk) = ', lResp.Result.AsString);
+  except
+    on E: EMVCJSONRPCRemoteException do
+      WriteLn(Format('Error %d: %s', [E.ErrCode, E.ErrMessage]));
+  end;
+end;
+
+procedure DemoAuthenticated(const Token: String);
+var
+  lExecutor: IMVCJSONRPCExecutor;
+begin
   lExecutor := TMVCJSONRPCExecutor.Create(BASE_URL);
-  // Carry the JWT on every JSON-RPC call as a Bearer header.
   lExecutor.AddHTTPHeader(
     TNetHeader.Create('Authorization', 'Bearer ' + Token));
-  lReq := lExecutor.CreateRequest('GetHero', 3);
-  lReq.Params.Add('Spider-Man');
-  lResp := lExecutor.ExecuteRequest('/jsonrpc', lReq);
-  WriteLn('Authenticated GetHero -> ',
-    lResp.ResultAsJSONObject.ToJSON(False));
+  DemoSecretIdentity(lExecutor);
 end;
 
 procedure Main;
@@ -118,8 +122,6 @@ var
 begin
   lExecutor := TMVCJSONRPCExecutor.Create(BASE_URL);
 
-  // The OnReceiveHTTPResponse hook sees the raw HTTP response,
-  // ideal for logging, tracing, or inspecting status and headers.
   lExecutor.SetOnReceiveHTTPResponse(
     procedure(HTTPResp: IHTTPResponse)
     begin
@@ -133,6 +135,8 @@ begin
   DemoNotification(lExecutor);
   WriteLn('--- Error handling ---');
   DemoErrorHandling(lExecutor);
+  WriteLn('--- Anonymous call to a protected method ---');
+  DemoSecretIdentity(lExecutor);
   WriteLn('--- Authenticated call ---');
   lToken := Login;
   DemoAuthenticated(lToken);

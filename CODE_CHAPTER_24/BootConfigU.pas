@@ -10,11 +10,6 @@
 
 unit BootConfigU;
 
-// Startup configuration: dotEnv, LoggerPro multi-sink, DMVC profiler.
-// Call Boot once, before any LogI/LogW/LogE call. The logger fans every
-// log row out to three sinks at once: the console, a rolling file, and a
-// SQLite database.
-
 interface
 
 procedure Boot;
@@ -34,13 +29,8 @@ uses
   MVCFramework.Commons,
   MVCFramework.Logger;
 
-{ --- private ---------------------------------------------------------------- }
-
 procedure ConfigDotEnv;
 begin
-  // .UseLogger intentionally omitted: the dotEnv fallback calls LogI, which
-  // would create a default logger before ConfigLogger installs the
-  // configured one.
   dotEnvConfigure(
     function: IMVCDotEnv
     begin
@@ -72,10 +62,8 @@ begin
         'LoggingDemo'))
       .WithMaxFileSizeInKB(dotEnv.Env('logger.file.max_kb', 10000))
       .WithMaxBackupFiles(dotEnv.Env('logger.file.max_backups', 5))
+      .WithEncoding(TEncoding.UTF8)
       .Done
-    // The database sink is a custom appender (see LoggerSinksU). It only
-    // records Warning and above, so the noisy Debug/Info traffic stays in
-    // the file while the DB keeps the rows worth alerting on.
     .WriteToFilteredAppender(
         TLoggerProSQLiteAppender.Create(lDBFile))
       .WithFilter(
@@ -91,7 +79,7 @@ end;
 
 procedure ConfigProfiler;
 begin
-{$IF CompilerVersion >= 34} // SYDNEY+
+{$IF CompilerVersion >= 34}
   if dotEnv.Env('dmvc.profiler.enabled', False) then
   begin
     Profiler.ProfileLogger := Log;
@@ -102,8 +90,6 @@ begin
   end;
 {$ENDIF}
 end;
-
-{ --- public ----------------------------------------------------------------- }
 
 procedure Boot;
 begin

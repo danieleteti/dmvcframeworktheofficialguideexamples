@@ -18,8 +18,7 @@ uses
 procedure ConfigureSampleEngine(AEngine: TMVCEngine);
 
 const
-  // Demo secret. In production read it from the environment.
-  JWT_SECRET = 'chapter-25-demo-secret-please-change-in-production';
+  JWT_SECRET = 'chapter-27-demo-secret-please-change-in-production';
 
 implementation
 
@@ -28,7 +27,7 @@ uses
   System.DateUtils,
   MVCFramework.Commons,
   MVCFramework.JWT,
-  MVCFramework.Middleware.JWT,
+  MVCFramework.Filters.Authentication,
   SampleControllerU,
   SampleUploadControllerU,
   SampleSSEControllerU,
@@ -36,31 +35,27 @@ uses
 
 procedure ConfigureSampleEngine(AEngine: TMVCEngine);
 var
-  LClaimsSetup: TJWTClaimsSetup;
+  LJWTOptions: TMVCJWTAuthenticationOptions;
 begin
   AEngine.AddController(TSampleController);
   AEngine.AddController(TSampleUploadController);
   AEngine.AddController(TTicksSSEController);
 
-  LClaimsSetup := procedure(const JWT: TJWT)
+  LJWTOptions := TMVCJWTAuthenticationOptions.Default;
+  LJWTOptions.Handler := TSampleAuth.Create;
+  LJWTOptions.ClaimsSetup := procedure(const JWT: TJWT)
     begin
-      JWT.Claims.Issuer := 'Chapter25';
+      JWT.Claims.Issuer := 'Chapter27';
       JWT.Claims.ExpirationTime := Now + OneHour;
       JWT.Claims.NotBefore := Now - OneMinute * 5;
       JWT.Claims.IssuedAt := Now;
     end;
-
-  // Bearer JWT auth. POST username and password to /login to get a token.
-  AEngine.AddMiddleware(
-    UseJWTMiddleware(
-      TSampleAuth.Create,
-      LClaimsSetup,
-      JWT_SECRET,
-      '/login',
-      [TJWTCheckableClaim.ExpirationTime,
-       TJWTCheckableClaim.NotBefore,
-       TJWTCheckableClaim.IssuedAt],
-      300));
+  LJWTOptions.Secret := JWT_SECRET;
+  LJWTOptions.LoginURL := '/login';
+  LJWTOptions.ClaimsToCheck := [TJWTCheckableClaim.ExpirationTime,
+    TJWTCheckableClaim.NotBefore, TJWTCheckableClaim.IssuedAt];
+  LJWTOptions.LeewaySeconds := 300;
+  AEngine.Use(JWTAuthenticationBundle(LJWTOptions));
 end;
 
 end.

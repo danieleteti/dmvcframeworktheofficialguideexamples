@@ -36,6 +36,7 @@ type
 
     [MVCPath('/greet/($Name)')]
     [MVCHTTPMethod([httpGET])]
+    [MVCProduces(TMVCMediaType.TEXT_PLAIN)]
     function GreetCustomer(const Name: String;
       [MVCInject] GreetingService: IGreetingService): String;
   end;
@@ -54,8 +55,6 @@ implementation
 uses
   System.SysUtils,
   MVCFramework.Logger;
-
-{ TCustomersController }
 
 function TCustomersController.GetCustomers(
   CustomerService: ICustomerService): IMVCResponse;
@@ -78,14 +77,9 @@ begin
   Result := GreetingService.Greet(Name);
 end;
 
-{ TClockController }
-
 function TClockController.GetClock(
   ClockService: IClockService): IMVCResponse;
 begin
-  // The Singleton ClockService keeps the same StartedAt across
-  // every request, while ServerTime moves: that proves the
-  // Singleton lifecycle is honored.
   var lInfo := TClockInfo.Create;
   lInfo.StartedAt := ClockService.StartedAt;
   lInfo.ServerTime := Now;

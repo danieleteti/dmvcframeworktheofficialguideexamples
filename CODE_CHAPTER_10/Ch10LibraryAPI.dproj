@@ -71,6 +71,7 @@
         <DCCReference Include="ConnectionU.pas"/>
         <DCCReference Include="BootConfigU.pas"/>
         <DCCReference Include="EngineConfigU.pas"/>
+        <DCCReference Include="AuthorsProcessorU.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

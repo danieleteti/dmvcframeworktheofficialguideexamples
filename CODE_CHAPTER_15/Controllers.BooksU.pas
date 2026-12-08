@@ -23,29 +23,24 @@ type
   [MVCPath('/api/books')]
   TBooksController = class(TMVCController)
   public
-    // List, returned as a TObjectList<TBook>
     [MVCPath]
     [MVCHTTPMethod([httpGET])]
     function GetBooks: TObjectList<TBook>;
 
-    // Read one, returned as an entity joined with its author
     [MVCPath('/($ID)')]
     [MVCHTTPMethod([httpGET])]
     function GetBookByID(const ID: Integer): TBookAndAuthor;
 
-    // Create, the body is validated before the action runs
     [MVCPath]
     [MVCHTTPMethod([httpPOST])]
     function CreateBook(
       [MVCFromBody] const Book: TBook): IMVCResponse;
 
-    // Update, the body is validated before the action runs
     [MVCPath('/($ID)')]
     [MVCHTTPMethod([httpPUT])]
     function UpdateBookByID(const ID: Integer;
       [MVCFromBody] const Book: TBook): IMVCResponse;
 
-    // Delete
     [MVCPath('/($ID)')]
     [MVCHTTPMethod([httpDELETE])]
     function DeleteBookByID(const ID: Integer): IMVCResponse;
@@ -59,10 +54,6 @@ uses
   MVCFramework.ActiveRecord,
   UsersU;
 
-// Reject the request with 403 when the current user is not a
-// librarian. Reading is open to any authenticated user, writing is
-// not. We check the role carried by the token, exposed on the
-// context as Context.LoggedUser.Roles.
 procedure RequireLibrarian(const AContext: TWebContext);
 begin
   if not AContext.LoggedUser.Roles.Contains(ROLE_LIBRARIAN) then
@@ -81,7 +72,6 @@ begin
   begin
     lRQL := 'sort(+title)';
   end;
-  // The list is auto-rendered and auto-freed by the framework.
   Result := TMVCActiveRecord.SelectRQL<TBook>(lRQL, 100);
 end;
 
@@ -103,7 +93,6 @@ function TBooksController.CreateBook(
   [MVCFromBody] const Book: TBook): IMVCResponse;
 begin
   RequireLibrarian(Context);
-  // We only get here when Book is valid (HTTP 422 otherwise).
   Book.Insert;
   LogI('Created book ' + Book.ID.ToString);
   Result := CreatedResponse('/api/books/' + Book.ID.ToString,
@@ -114,7 +103,6 @@ function TBooksController.UpdateBookByID(const ID: Integer;
   [MVCFromBody] const Book: TBook): IMVCResponse;
 begin
   RequireLibrarian(Context);
-  // The id always comes from the URL, never from the body.
   Book.ID := ID;
   Book.Update;
   Result := NoContentResponse;

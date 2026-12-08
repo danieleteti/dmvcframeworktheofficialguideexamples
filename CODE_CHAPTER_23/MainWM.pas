@@ -7,14 +7,6 @@
 // https://github.com/danieleteti/delphimvcframework
 //
 // ***************************************************************************
-//
-// The classic WebBroker WebModule model. This is the ONLY place MainWM
-// appears in the book. A TWebModule hosts a TMVCEngine created with the
-// engine.Create(Self, AConfigAction) overload (engine owned by the module).
-//
-// In 3.5.0 you normally do NOT hand-write this unit: TMVCServerFactory.
-// CreateWebBroker builds an equivalent module for you. MainWM is kept here
-// to show exactly what WebBroker plugs the engine into.
 
 unit MainWM;
 
@@ -30,7 +22,7 @@ type
     procedure WebModuleCreate(Sender: TObject);
     procedure WebModuleDestroy(Sender: TObject);
   private
-    FEngine: TMVCEngine;
+    fEngine: TMVCEngine;
   end;
 
 var
@@ -46,17 +38,17 @@ uses
 
 procedure TMainWebModule.WebModuleCreate(Sender: TObject);
 begin
-  FEngine := TMVCEngine.Create(Self,
-    procedure(Config: TMVCConfig)
+  fEngine := TMVCEngine.Create(Self,
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.ServerName] := 'WebBroker';
+      AConfig[TMVCConfigKey.ServerName] := 'WebBroker';
     end);
-  ConfigureEngine(FEngine);
+  ConfigureEngine(fEngine);
 end;
 
 procedure TMainWebModule.WebModuleDestroy(Sender: TObject);
 begin
-  FEngine.Free;
+  fEngine.Free;
 end;
 
 end.

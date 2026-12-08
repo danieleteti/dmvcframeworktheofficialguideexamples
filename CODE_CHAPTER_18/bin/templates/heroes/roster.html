@@ -1,0 +1,54 @@
+{{extends "../baselayout.html"}}
+{{import "../lib/ui.tpro" as ui}}
+
+{{block "title"}}Roster{{endblock}}
+
+{{block "body"}}
+{{push "styles"}}<style>.roster-pager { margin-top: 1.5rem; }</style>{{endpush}}
+
+{{macro menu(items)}}
+<ul>
+{{for item in items}}
+  <li><a href="{{:item.url}}">{{:item.label}}</a>{{if item.children}}{{>menu(item.children)}}{{endif}}</li>
+{{endfor}}
+</ul>
+{{endmacro}}
+
+  <div class="hero">
+    <h1>Roster</h1>
+    <p class="lead mb-0">{{:heroes|length}} {{:heroes|length|pluralize,"hero","heroes"}}: {{:heroes|join,", ","Alias"}}.</p>
+  </div>
+
+  {{include "cms/announcement"}}
+
+  <div class="row row-cols-1 row-cols-md-3 g-3">
+  {{for hero in page_heroes}}
+    <div class="col">
+    {{call ui.card(hero.Alias, subtitle=hero.RealName|uppercase)}}
+      <p class="card-text">{{:hero.Notes|nl2br}}</p>
+      {{fill "footer"}}
+        {{switch hero.Rank}}
+          {{case "founder"}}{{>ui.badge("Founder", variant="primary")}}
+          {{case "reserve"}}{{>ui.badge("Reserve")}}
+          {{default}}{{>ui.badge("Member", variant="success")}}
+        {{endswitch}}
+      {{endfill}}
+    {{endcall}}
+    </div>
+  {{endfor}}
+  </div>
+
+  <nav class="roster-pager" aria-label="Roster pages">
+    <ul class="pagination">
+    {{for p in range(1, page_count + 1)}}
+      <li class="page-item{{if p|eq,page}} active{{endif}}">
+        <a class="page-link" href="/web/roster?page={{:p}}">{{:p}}</a>
+      </li>
+    {{endfor}}
+    </ul>
+  </nav>
+
+  <p class="section-label">Site map</p>
+  {{>menu(sitemap.items)}}
+
+{{endblock}}

@@ -22,21 +22,21 @@ implementation
 uses
   Controllers.HomeU,
   DemoController,
+  Controllers.PatrolsU,
   MVCFramework.Commons,
-  MVCFramework.Middleware.CORS,
-  MVCFramework.Middleware.Compression;
+  MVCFramework.Filters;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // Controllers
   AEngine.AddController(THomeController);
   AEngine.AddController(THeroesController);
-  // Controllers - END
+  AEngine.AddController(THeroSearchesController);
+  AEngine.AddController(TPatrolsController);
+  AEngine.AddController(TMissionsController);
 
-  // Middleware
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  AEngine.AddMiddleware(TMVCCORSMiddleware.Create);
-  // Middleware - END
+  AEngine.Use(CORSHTTPFilter('*', False, '', 'Content-Type,Authorization',
+    'GET,POST,PUT,DELETE,PATCH,OPTIONS,QUERY'));
+  AEngine.Use(CompressionHTTPFilter(1024));
 end;
 
 end.

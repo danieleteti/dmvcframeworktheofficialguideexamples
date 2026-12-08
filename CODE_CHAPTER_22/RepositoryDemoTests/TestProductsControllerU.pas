@@ -49,8 +49,6 @@ begin
   Result.Stock := Stock;
 end;
 
-// The controller needs an IProductRepository too; for these tests
-// a real one is never touched, so a nil-backed stub is enough.
 function NewControllerWith(
   const Repo: IMVCRepository<TProduct>): TProductsController;
 begin

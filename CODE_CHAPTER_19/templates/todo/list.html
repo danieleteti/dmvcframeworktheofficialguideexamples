@@ -1,7 +1,4 @@
-{{# List fragment: the rows plus an active-count badge. Returned both
-   when a filter button is clicked and after a todo is added. The badge
-   also reloads itself whenever a todoChanged event fires on the body,
-   so toggling or deleting a single row keeps the count honest. #}}
+<input type="hidden" name="filter" value="{{:filter}}" form="todo-search">
 <ul class="list-group" id="todo-list">
   {{if !todos}}
   <li class="list-group-item text-center text-secondary">

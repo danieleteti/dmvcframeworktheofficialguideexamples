@@ -23,18 +23,14 @@ uses
   Controller.DemoU,
   Controller.MixedU,
   MVCFramework.Commons,
-  MVCFramework.Middleware.Compression;
+  MVCFramework.Filters;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // Controllers
   AEngine.AddController(TFunctionalActionsController);
   AEngine.AddController(TMixedApproachController);
-  // Controllers - END
 
-  // Middleware
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  // Middleware - END
+  AEngine.Use(CompressionHTTPFilter(1024));
 end;
 
 end.

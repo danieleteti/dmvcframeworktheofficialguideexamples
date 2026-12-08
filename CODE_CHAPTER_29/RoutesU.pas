@@ -10,10 +10,6 @@
 
 unit RoutesU;
 
-// The whole HTTP surface of the application, expressed as lambda routes.
-// There is no controller class here: ConfigureRoutes receives the engine's
-// root route group and hangs every endpoint off it.
-
 {$I dmvcframework.inc}
 
 interface
@@ -21,25 +17,20 @@ interface
 uses
   MVCFramework,
   MVCFramework.Commons,
+  MVCFramework.Serializer.Commons,
   MVCFramework.MinimalAPI,
   EntitiesU;
 
 type
-  // A record bound by hybrid binding: each field declares where it comes
-  // from. Missing values fall back to the declared default.
   TBookSearch = record
     [MVCFromQueryString('q', '')]
     Query: string;
     [MVCFromQueryString('limit', 50)]
     Limit: Integer;
-    // A record field can come from any source, not just the query string.
     [MVCFromHeader('X-Tenant', 'public')]
     Tenant: string;
   end;
 
-  // A record bound from FORM content fields (application/x-www-form-urlencoded
-  // or multipart). A TArray<string> field collects every repeated occurrence
-  // of the same field name, so ?tag=a&tag=b arrives as ['a','b'].
   TFormDemo = record
     [MVCFromContentField('name', '')]
     Name: string;
@@ -47,6 +38,20 @@ type
     Tags: TArray<string>;
   end;
 
+  [MVCNameCase(ncCamelCase)]
+  TBookQuery = class
+  private
+    fTitle: string;
+    fFromYear: Integer;
+    fToYear: Integer;
+  public
+    constructor Create;
+    property Title: string read fTitle write fTitle;
+    property FromYear: Integer read fFromYear write fFromYear;
+    property ToYear: Integer read fToYear write fToYear;
+  end;
+
+procedure ConfigureGuards(const AEngine: TMVCEngine);
 procedure ConfigureRoutes(const ARoot: TMVCRouteGroup<TObject>);
 
 implementation
@@ -56,22 +61,70 @@ uses
   System.DateUtils,
   System.Generics.Collections,
   System.Diagnostics,
+  System.NetEncoding,
   JsonDataObjects,
   MVCFramework.Logger,
   MVCFramework.ActiveRecord,
   MVCFramework.JWT,
   MVCFramework.Filters,
+  MVCFramework.Filters.ActiveRecord,
+  MVCFramework.Filters.Authentication,
   ConnectionU,
   AuthU,
   ServicesU;
 
 const
-  // In a real deployment this comes from dotEnv or a secret manager, never
-  // a source literal. See Chapter 12.
   JWT_SECRET = 'change-this-secret-in-production-use-a-strong-key';
   LOGIN_SEGMENT = '/api/v1/login';
 
-// The standard claims every minted token carries.
+  METRICS_PATH = '/metrics';
+  OPS_PATH = '/ops';
+  METRICS_TOKEN = 'scraper-7f3c9a1e5b8d2046';
+
+constructor TBookQuery.Create;
+begin
+  inherited Create;
+  fFromYear := 0;
+  fToYear := 9999;
+end;
+
+function JWTBearerValidator(const ASecret: string): TMVCBearerValidator;
+begin
+  Result := function (const AToken: string; out AUserName: string;
+                      var ARoles: TArray<string>): Boolean
+    var
+      lJWT: TJWT;
+      lError: string;
+    begin
+      AUserName := '';
+      lJWT := TJWT.Create(ASecret, 0);
+      try
+        lJWT.HMACAlgorithm := 'HS512';
+        lJWT.RegClaimsToChecks := [TJWTCheckableClaim.ExpirationTime,
+          TJWTCheckableClaim.IssuedAt];
+        Result := lJWT.LoadToken(AToken, lError);
+        if Result then
+        begin
+          AUserName := lJWT.CustomClaims['username'];
+          ARoles := lJWT.CustomClaims['roles'].Split([',']);
+        end;
+      finally
+        lJWT.Free;
+      end;
+    end;
+end;
+
+procedure ConfigureGuards(const AEngine: TMVCEngine);
+begin
+  AEngine
+    .Use(AllowedHostHTTPFilter([], METRICS_PATH))
+    .Use(BearerAuthHTTPFilter(StaticBearerTokens(
+      [TPair<string, string>.Create('scraper', METRICS_TOKEN)]), METRICS_PATH))
+    .Use(AllowedMethodsHTTPFilter([httpGET], METRICS_PATH))
+    .Use(AllowedOriginHTTPFilter([], OPS_PATH))
+    .Use(BearerAuthHTTPFilter(JWTBearerValidator(JWT_SECRET), OPS_PATH));
+end;
+
 function BuildClaims: TJWTClaimsSetup;
 begin
   Result := procedure(const JWT: TJWT)
@@ -82,9 +135,7 @@ begin
     end;
 end;
 
-// One filter that logs the request line, the final status and the elapsed
-// time around the entire chain. Built once, attached with .Use.
-function RequestLoggingFilter: TMVCEndpointFilter;
+function LoggingEndpointFilter: TMVCEndpointFilter;
 begin
   Result := function (const Ctx: TWebContext;
                        const Next: TMVCEndpointFilterNext): IMVCResponse
@@ -104,50 +155,13 @@ begin
     end;
 end;
 
-// A role gate that reads the 'roles' claim from the bearer token. In 3.5.0
-// the built-in JWT filter validates the token and exposes the user, but it
-// does not copy the roles claim into Context.LoggedUser the way BasicAuth
-// does, so the stock RequireRole cannot see them. Reading the claim here
-// keeps the example honest and shows that a filter is just a function.
-function RequireRoleClaim(const ARole: string): TMVCEndpointFilter;
-begin
-  Result := function (const Ctx: TWebContext;
-                       const Next: TMVCEndpointFilterNext): IMVCResponse
-    var
-      lAuth, lToken, lError, lRole: string;
-      lJWT: TJWT;
-      lRoles: TArray<string>;
-    begin
-      lAuth := Ctx.Request.Headers['Authorization'];
-      lToken := Copy(lAuth, Length('bearer ') + 1, MaxInt).Trim;
-      lJWT := TJWT.Create(JWT_SECRET, 0);
-      try
-        lJWT.HMACAlgorithm := 'HS512';
-        // The outer JWT filter already validated expiry; here we only need
-        // the signature to be sound so we can trust the roles claim.
-        lJWT.RegClaimsToChecks := [];
-        if not lJWT.LoadToken(lToken, lError) then
-          Exit(Status(401, 'Invalid token'));
-        lRoles := lJWT.CustomClaims.Items['roles'].Split([',']);
-      finally
-        lJWT.Free;
-      end;
-      for lRole in lRoles do
-        if SameText(lRole, ARole) then
-          Exit(Next());
-      Result := Status(403, Format('Role "%s" required', [ARole]));
-    end;
-end;
-
 procedure ConfigureRoutes(const ARoot: TMVCRouteGroup<TObject>);
 var
   lApi: TMVCRouteGroup<TApiInfo>;
   lAdmin: TMVCRouteGroup<TApiInfo>;
   lWeb: TMVCRouteGroup<TObject>;
+  lOps: TMVCRouteGroup<TObject>;
 begin
-  // -----------------------------------------------------------------------
-  // Public liveness probe. No prefix, no filters, no database.
-  // -----------------------------------------------------------------------
   ARoot.MapGet('/health',
     function: IMVCResponse
     begin
@@ -157,8 +171,6 @@ begin
     .WithSummary('Liveness probe')
     .WithTags('ops');
 
-  // The same handler answers more than one verb with MapMethods. A monitor
-  // that issues HEAD requests and a browser that issues GET both reach this.
   ARoot.MapMethods([httpGET, httpHEAD], '/ping',
     function: IMVCResponse
     begin
@@ -167,10 +179,6 @@ begin
     .WithName('ping')
     .WithTags('ops');
 
-  // GET /internal/buildinfo — an operational detail you do not want advertised
-  // in the public contract. WithOpenAPI(False) keeps this single route out of
-  // the generated spec: it still answers requests, it just never appears in
-  // /openapi.json.
   ARoot.MapGet('/internal/buildinfo',
     function: IMVCResponse
     begin
@@ -178,12 +186,8 @@ begin
     end)
     .WithName('buildinfo')
     .WithTags('ops')
-    .WithOpenAPI(False);
+    .WithOpenAPI(oavHidden);
 
-  // POST /upload — multipart file upload. A TMVCFormFile argument receives the
-  // first uploaded file; the stream is request-owned, so the handler never
-  // frees it. Try it with:
-  //   curl -F 'file=@some.txt' http://localhost:8027/upload
   ARoot.MapPost<TMVCFormFile>('/upload',
     function (F: TMVCFormFile): IMVCResponse
     var
@@ -198,10 +202,6 @@ begin
       Result := Ok(lJson);
     end);
 
-  // POST /echo-form — form-field binding. Public (no prefix, no auth) so it is
-  // easy to try:
-  //   curl -d 'name=Tony&tag=red&tag=blue' http://localhost:8027/echo-form
-  // The repeated 'tag' keys collapse into the record's TArray<string> field.
   ARoot.MapPost<TFormDemo>('/echo-form',
     function (Form: TFormDemo): IMVCResponse
     var
@@ -220,40 +220,15 @@ begin
     .WithSummary('Form-field and repeated-key binding')
     .WithTags('demo');
 
-  // -----------------------------------------------------------------------
-  // /api/v1 — the JSON API. It carries TYPED GROUP DATA (TApiInfo) and a
-  // stack of filters that every nested route inherits:
-  //   RequestLogging  -> observes everything
-  //   CORS            -> cross-origin headers + preflight
-  //   ActiveRecord    -> opens/closes the FireDAC connection per request
-  //   JWT             -> mints a token on POST /api/v1/login, validates it
-  //                      on every other route, fills Context.LoggedUser
-  // -----------------------------------------------------------------------
   lApi := ARoot
     .Prefix<TApiInfo>('/api/v1',
       TApiInfo.Create('Municipal Library Minimal API', '1.0'))
-    .Use(RequestLoggingFilter())
-    .Use(CORS())
-    .Use(JWT(TAppAuthentication.Create, BuildClaims(), JWT_SECRET,
-      LOGIN_SEGMENT, [TJWTCheckableClaim.ExpirationTime]))
-    .Use(ActiveRecord(CON_DEF_NAME));
+    .Use(LoggingEndpointFilter())
+    .Use(CORSEndpointFilter())
+    .Use(JWTAuthenticationBundle(TAppAuthentication.Create, BuildClaims(),
+      JWT_SECRET, LOGIN_SEGMENT))
+    .Use(ActiveRecordEndpointFilter(CON_DEF_NAME));
 
-  // POST /api/v1/login — the JWT filter above intercepts this path, verifies
-  // the jwtusername/jwtpassword headers through TAppAuthentication and returns
-  // a freshly minted token in the Authorization response header. The route
-  // only needs to exist so the filter chain runs for the login path; this
-  // handler is never reached.
-  lApi.MapPost('/login',
-    function: IMVCResponse
-    begin
-      Result := Status(401);
-    end)
-    .WithName('login')
-    .WithSummary('Exchange credentials for a JWT')
-    .WithTags('auth');
-
-  // GET /api/v1/info — reads the typed group data. Owns=False because the
-  // group owns the instance and frees it at shutdown.
   lApi.MapGet<TApiInfo>('/info',
     function (Info: TApiInfo): IMVCResponse
     begin
@@ -264,8 +239,6 @@ begin
     .WithTags('ops')
     .Produces<TApiInfo>;
 
-  // GET /api/v1/stats — the IStatsService interface argument is resolved from
-  // the DI container. Interfaces are services; classes are data.
   lApi.MapGet<IStatsService>('/stats',
     function (Svc: IStatsService): IMVCResponse
     var
@@ -279,9 +252,6 @@ begin
     .WithSummary('Catalog statistics')
     .WithTags('ops');
 
-  // GET /api/v1/books — record hybrid binding (q + limit from the query
-  // string). Returns the list straight from ActiveRecord; the framework
-  // serializes it and frees it.
   lApi.MapGet<TBookSearch>('/books',
     function (Search: TBookSearch): IMVCResponse
     begin
@@ -297,8 +267,17 @@ begin
     .WithSummary('List or search books')
     .WithTags('books');
 
-  // GET /api/v1/books/42 — the :int constraint means only an integer
-  // matches; anything else falls through to a 404.
+  lApi.MapMethods<TBookQuery>([httpQUERY, httpPOST], '/books/search',
+    function (Criteria: TBookQuery): IMVCResponse
+    begin
+      Result := Ok(TMVCActiveRecord.Where<TBook>(
+        'title ILIKE ? AND pub_year BETWEEN ? AND ? ORDER BY title',
+        ['%' + Criteria.Title + '%', Criteria.FromYear, Criteria.ToYear]));
+    end)
+    .WithName('search_books')
+    .WithSummary('Search books by title and publication years')
+    .WithTags('books');
+
   lApi.MapGet<Integer>('/books/($id:int)',
     function (ID: Integer): IMVCResponse
     var
@@ -317,21 +296,17 @@ begin
     .WithTags('books')
     .Produces<TBookAndAuthor>;
 
-  // POST /api/v1/books — the body binds to a TBook. Because TBook carries
-  // validators, the framework validates it BEFORE the handler runs and
-  // returns a 422 ProblemDetails on failure. We only reach here when valid.
   lApi.MapPost<TBook>('/books',
     function (Book: TBook): IMVCResponse
     begin
       Book.Insert;
       LogI('Created book ' + Book.ID.ToString);
-      Result := Created(Format('/api/v1/books/%d', [Book.ID]), 'Book created');
+      Result := Created(Format('/api/v1/books/%d', [Book.ID]), Book);
     end)
     .WithName('create_book')
     .WithSummary('Create a book')
     .WithTags('books');
 
-  // PUT /api/v1/books/42 — the id always comes from the URL, never the body.
   lApi.MapPut<Integer, TBook>('/books/($id:int)',
     function (ID: Integer; Book: TBook): IMVCResponse
     begin
@@ -343,14 +318,9 @@ begin
     .WithSummary('Replace a book')
     .WithTags('books');
 
-  // -----------------------------------------------------------------------
-  // /api/v1/admin — nested group. Plain Prefix INHERITS the whole filter
-  // stack above (logging + CORS + ActiveRecord + JWT) and adds a role gate
-  // on top. A valid token with the 'admin' role is required.
-  // -----------------------------------------------------------------------
   lAdmin := lApi
     .Prefix('/admin')
-    .Use(RequireRoleClaim('admin'));
+    .Use(RequireRoleEndpointFilter('admin'));
 
   lAdmin.MapDelete<Integer>('/books/($id:int)',
     function (ID: Integer): IMVCResponse
@@ -371,11 +341,7 @@ begin
     .WithSummary('Delete a book (admin only)')
     .WithTags(['books', 'admin']);
 
-  // -----------------------------------------------------------------------
-  // A server-rendered HTML page from the SAME lambda surface. .AsWeb marks
-  // the group rkWeb: the route renders HTML and is hidden from OpenAPI.
-  // -----------------------------------------------------------------------
-  lWeb := ARoot.AsWeb.Use(ActiveRecord(CON_DEF_NAME));
+  lWeb := ARoot.AsWeb.Use(ActiveRecordEndpointFilter(CON_DEF_NAME));
 
   lWeb.MapGet('/',
     function: IMVCResponse
@@ -390,6 +356,51 @@ begin
         lBooks.Free;
       end;
     end);
+
+  lWeb.MapGet<Integer>('/fragments/book-title/($id:int)',
+    function (ID: Integer): IMVCResponse
+    var
+      lBook: TBook;
+    begin
+      lBook := TMVCActiveRecord.GetByPK<TBook>(ID, False);
+      if lBook = nil then
+        Exit(NotFound(Format('Book %d not found', [ID])));
+      try
+        Result := Html('<span class="book-title">' +
+          TNetEncoding.HTML.Encode(lBook.Title) + '</span>');
+      finally
+        lBook.Free;
+      end;
+    end);
+
+  ARoot.MapGet<IStatsService>(METRICS_PATH,
+    function (Svc: IStatsService): IMVCResponse
+    var
+      lJson: TJsonObject;
+    begin
+      lJson := TJsonObject.Create;
+      lJson.I['totalBooks'] := Svc.TotalBooks;
+      Result := Ok(lJson);
+    end)
+    .Use(ActiveRecordEndpointFilter(CON_DEF_NAME))
+    .WithName('metrics')
+    .WithTags('ops');
+
+  lOps := ARoot.Prefix(OPS_PATH).Use(RequireRoleEndpointFilter('admin'));
+  lOps.MapGet<TWebContext>('/whoami',
+    function (Ctx: TWebContext): IMVCResponse
+    var
+      lJson: TJsonObject;
+      lRole: string;
+    begin
+      lJson := TJsonObject.Create;
+      lJson.S['user'] := Ctx.LoggedUser.UserName;
+      for lRole in Ctx.LoggedUser.Roles do
+        lJson.A['roles'].Add(lRole);
+      Result := Ok(lJson);
+    end)
+    .WithName('whoami')
+    .WithTags('ops');
 end;
 
 end.

@@ -19,9 +19,6 @@ uses
   MVCFramework.Serializer.Commons;
 
 type
-  // The identity of the signed-in user, as this application sees it after
-  // the OIDC handshake. Everything here comes out of the session cookie,
-  // never out of a second call to the provider.
   [MVCNameCase(ncCamelCase)]
   TProfile = class
   private
@@ -45,19 +42,14 @@ type
   private
     function CurrentProfile: TProfile;
   public
-    // Actions whose name starts with "Public" are exempted from
-    // authentication by the callback in EngineConfigU.
     [MVCPath('/')]
     [MVCHTTPMethod([httpGET])]
     function PublicIndex: string;
 
-    // Reached only with a valid session cookie. Without one the middleware
-    // answers 302 to /auth/login before this method is ever invoked.
     [MVCPath('/profile')]
     [MVCHTTPMethod([httpGET])]
     function Profile: string;
 
-    // The same identity as JSON, for a client that is not a browser.
     [MVCPath('/api/me')]
     [MVCHTTPMethod([httpGET])]
     function Me: TProfile;
@@ -76,8 +68,6 @@ begin
     Result.UserName := Context.LoggedUser.UserName;
     Result.Roles := Context.LoggedUser.Roles.ToArray;
     Result.LoggedSince := Context.LoggedUser.LoggedSince;
-    // CustomData carries whatever OnUserAuthenticated put in the session
-    // dictionary, plus the OIDC subject the middleware stores itself.
     if Assigned(Context.LoggedUser.CustomData) then
     begin
       Context.LoggedUser.CustomData.TryGetValue('sub', Result.fSubject);

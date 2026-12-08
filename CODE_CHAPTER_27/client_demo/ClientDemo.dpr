@@ -7,11 +7,6 @@
 // https://github.com/danieleteti/delphimvcframework
 //
 // ***************************************************************************
-//
-// Console demo exercising TMVCRESTClient against the sample server
-// (SampleServer.exe, listening on http://localhost:8125).
-//
-// ***************************************************************************
 
 program ClientDemo;
 
@@ -22,6 +17,8 @@ uses
   System.Classes,
   System.IOUtils,
   System.SyncObjs,
+  System.Net.URLClient,
+  MVCFramework.Commons,
   MVCFramework.RESTClient,
   MVCFramework.RESTClient.Intf,
   MVCFramework.SSEClient,
@@ -33,6 +30,8 @@ uses
 
 const
   BASE = 'http://localhost:8125';
+  LAB_CERT_SERIAL = '6A2C4F328BA8EF701FD5DF389AB106B7228A5894';
+  PUBLIC_HTTPS_HOST = 'https://api.github.com';
 
 procedure Section(const ATitle: string);
 begin
@@ -49,9 +48,13 @@ begin
   LResp := AClient.Get('/api/people');
   Writeln('Status: ', LResp.StatusCode, ' ', LResp.StatusText);
   LArr := LResp.ToJSONArray;
-  Writeln('People returned: ', LArr.Count);
-  Writeln('First: ', LArr.O[0].S['firstName'], ' ',
-    LArr.O[0].S['lastName']);
+  try
+    Writeln('People returned: ', LArr.Count);
+    Writeln('First: ', LArr.O[0].S['firstName'], ' ',
+      LArr.O[0].S['lastName']);
+  finally
+    LArr.Free;
+  end;
 
   Section('GET /api/people/1');
   LResp := AClient.Get('/api/people/1');
@@ -82,6 +85,7 @@ end;
 procedure DemoAuth(const AClient: IMVCRESTClient);
 var
   LResp: IMVCRESTResponse;
+  LJSON: TJDOJsonObject;
   LToken: string;
 begin
   Section('GET /api/secret without a token (expect 401)');
@@ -93,7 +97,12 @@ begin
     .SetBasicAuthorization('tony', 'tony')
     .Post('/login', '{}');
   Writeln('Status: ', LResp.StatusCode);
-  LToken := LResp.ToJSONObject.S['token'];
+  LJSON := LResp.ToJSONObject;
+  try
+    LToken := LJSON.S['token'];
+  finally
+    LJSON.Free;
+  end;
   Writeln('Token (first 24 chars): ', LToken.Substring(0, 24), '...');
 
   Section('GET /api/secret with Bearer token');
@@ -125,7 +134,7 @@ var
   LDownloaded: string;
 begin
   Section('POST /api/upload (multipart file)');
-  LUpload := TPath.Combine(TPath.GetTempPath, 'ch26_upload.txt');
+  LUpload := TPath.Combine(TPath.GetTempPath, 'ch27_upload.txt');
   TFile.WriteAllText(LUpload, 'payload uploaded by the client demo');
   try
     LResp := AClient
@@ -141,7 +150,7 @@ begin
   LResp := AClient.Get('/api/files/report.txt');
   Writeln('Status: ', LResp.StatusCode);
   Writeln('Content-Type: ', LResp.ContentType);
-  LDownloaded := TPath.Combine(TPath.GetTempPath, 'ch26_report.txt');
+  LDownloaded := TPath.Combine(TPath.GetTempPath, 'ch27_report.txt');
   LResp.SaveContentToFile(LDownloaded);
   try
     Writeln('Saved ', TFile.GetSize(LDownloaded),
@@ -180,10 +189,116 @@ begin
   end;
 end;
 
+procedure DemoQueryAndForm(const AClient: IMVCRESTClient);
+var
+  LResp: IMVCRESTResponse;
+begin
+  Section('QUERY /api/people/search');
+  LResp := AClient.Query('/api/people/search', '{"lastName":"Banner"}');
+  Writeln('Status: ', LResp.StatusCode);
+  Writeln('Body: ', LResp.Content);
+
+  Section('POST /api/people/form (urlencoded body)');
+  LResp := AClient.Post('/api/people/form',
+    'firstName=Wanda&lastName=Maximoff',
+    'application/x-www-form-urlencoded');
+  Writeln('Status: ', LResp.StatusCode);
+  Writeln('Body: ', LResp.Content);
+end;
+
+procedure DemoProblem(const AClient: IMVCRESTClient);
+var
+  LResp: IMVCRESTResponse;
+  LProblem: TJDOJsonObject;
+begin
+  Section('POST /api/people/1/retire (RFC 7807 problem)');
+  LResp := AClient.Post('/api/people/1/retire');
+  Writeln('Status: ', LResp.StatusCode, ' ', LResp.StatusText);
+  Writeln('Content-Type: ', LResp.ContentType);
+  if LResp.ContentType.StartsWith('application/problem+json') then
+  begin
+    LProblem := LResp.ToJSONObject;
+    try
+      Writeln('Title: ', LProblem.S['title']);
+      Writeln('Detail: ', LProblem.S['detail']);
+    finally
+      LProblem.Free;
+    end;
+  end;
+end;
+
+procedure DemoJSONLines(const AClient: IMVCRESTClient);
+var
+  LResp: IMVCRESTResponse;
+begin
+  Section('GET /api/people/stream as JSON Lines');
+  LResp := AClient
+    .Accept('application/x-ndjson')
+    .AddQueryStringParam('count', 3)
+    .Get('/api/people/stream');
+  Writeln('Content-Type: ', LResp.ContentType);
+  Write(LResp.Content);
+end;
+
+procedure DemoCertificates;
+var
+  LResp: IMVCRESTResponse;
+  LLabClient: IMVCRESTClient;
+begin
+  Section('HTTPS with a self-signed certificate, no validation proc');
+  try
+    LResp := TMVCRESTClient.New
+      .BaseURL('https://localhost:8443')
+      .Get('/api/ping');
+    Writeln('Status: ', LResp.StatusCode);
+  except
+    on E: Exception do
+      Writeln('Refused: ', E.ClassName, ': ', E.Message);
+  end;
+
+  Section('HTTPS to a host whose chain Windows trusts, no validation proc');
+  LResp := TMVCRESTClient.New
+    .BaseURL(PUBLIC_HTTPS_HOST)
+    .Get('/');
+  Writeln('Status: ', LResp.StatusCode);
+
+  Section('HTTPS with a validation proc that also trusts the lab certificate');
+  LLabClient := TMVCRESTClient.New
+    .BaseURL('https://localhost:8443')
+    .SetValidateServerCertificateProc(
+      procedure(const aSender: TObject; const aRequest: TURLRequest;
+        const aCertificate: TCertificate; var aAccepted: Boolean)
+      begin
+        Writeln('Asked about: ', aCertificate.Subject,
+          ', serial ', aCertificate.SerialNum);
+        Writeln('  platform says ', BoolToStr(aAccepted, True));
+        aAccepted := aAccepted or
+          (aCertificate.SerialNum = LAB_CERT_SERIAL);
+      end);
+  LResp := LLabClient.Get('/api/ping');
+  Writeln('Status: ', LResp.StatusCode);
+  Writeln('Body:');
+  Writeln(LResp.Content);
+
+  Section('The same proc on a host the platform already trusts');
+  LResp := TMVCRESTClient.New
+    .BaseURL(PUBLIC_HTTPS_HOST)
+    .SetValidateServerCertificateProc(
+      procedure(const aSender: TObject; const aRequest: TURLRequest;
+        const aCertificate: TCertificate; var aAccepted: Boolean)
+      begin
+        Writeln('Asked about: ', aCertificate.Subject);
+        Writeln('  platform says ', BoolToStr(aAccepted, True));
+        aAccepted := aAccepted or
+          (aCertificate.SerialNum = LAB_CERT_SERIAL);
+      end)
+    .Get('/');
+  Writeln('Status: ', LResp.StatusCode);
+end;
+
 procedure RunDemo;
 var
   LClient: IMVCRESTClient;
-// The typed alternative: one interface, no URLs at the call site.
 procedure DemoAdapter;
 var
   lService: IPeopleService;
@@ -191,9 +306,6 @@ var
   lPerson: TPerson;
 begin
   Section('TRESTAdapter: the same API as a Delphi interface');
-  // TRESTAdapter<T> descends from TVirtualInterface, so it is reference
-  // counted and the interface Build returns keeps it alive. Never Free it:
-  // that is an invalid pointer operation, not a leak you are avoiding.
   lService := TRESTAdapter<IPeopleService>.Create.Build('localhost', 8125);
 
   lPeople := lService.GetPeople;
@@ -210,8 +322,6 @@ begin
     lPerson.Free;
   end;
 
-  // The adapter owns the [Body] object and frees it, so this instance
-  // must not be freed here.
   lPerson := TPerson.Create;
   lPerson.FirstName := 'Wanda';
   lPerson.LastName := 'Maximoff';
@@ -224,16 +334,22 @@ begin
   DemoHeaders(LClient);
   DemoAuth(LClient);
   DemoUploadDownload(LClient);
+  DemoQueryAndForm(LClient);
+  DemoProblem(LClient);
+  DemoJSONLines(LClient);
   DemoSSE;
   DemoAdapter;
   Writeln;
-  Writeln('Demo completed against DMVCFramework 3.5.0-silicon-rc5.');
+  Writeln('Demo completed against DMVCFramework ' + DMVCFRAMEWORK_VERSION + '.');
 end;
 
 begin
   IsMultiThread := True;
   try
-    RunDemo;
+    if SameText(ParamStr(1), 'tls') then
+      DemoCertificates
+    else
+      RunDemo;
   except
     on E: Exception do
       Writeln('ERROR ', E.ClassName, ': ', E.Message);

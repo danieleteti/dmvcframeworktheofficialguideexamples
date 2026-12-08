@@ -21,18 +21,14 @@ implementation
 
 uses
   Controllers.CustomersU,
-  MVCFramework.Middleware.Compression;
+  MVCFramework.Filters;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // Controllers
   AEngine.AddController(TCustomersController);
   AEngine.AddController(TClockController);
-  // Controllers - END
 
-  // Middleware
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  // Middleware - END
+  AEngine.Use(CompressionHTTPFilter());
 end;
 
 end.

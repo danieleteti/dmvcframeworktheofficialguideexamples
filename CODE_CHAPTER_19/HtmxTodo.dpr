@@ -40,7 +40,6 @@ begin
   LEngine := TMVCEngine.Create(
     procedure(Config: TMVCConfig)
     begin
-      // A web app serves HTML by default, not JSON.
       Config[TMVCConfigKey.DefaultContentType] :=
         dotEnv.Env('dmvc.default.content_type',
           TMVCMediaType.TEXT_HTML);
@@ -50,7 +49,7 @@ begin
       Config[TMVCConfigKey.AllowUnhandledAction] :=
         dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
       Config[TMVCConfigKey.LoadSystemControllers] :=
-        dotEnv.Env('dmvc.load_system_controllers', 'true');
+        dotEnv.Env('dmvc.load_system_controllers', 'false');
       Config[TMVCConfigKey.DefaultViewFileExtension] :=
         dotEnv.Env('dmvc.default.view_file_extension', 'html');
       Config[TMVCConfigKey.ViewPath] :=
@@ -71,21 +70,18 @@ begin
     LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
     LogI('Starting on http://localhost:' + APort.ToString +
       ' (Indy Direct). Press Ctrl+C to shut down.');
-    // RunAndWait: Listen + signal wait + shutdown. For non-console
-    // hosts use Listen() + Stop().
     LServer.RunAndWait(APort);
     LServer := nil;
   finally
-    LEngine.Free; // the caller owns and frees the engine
+    LEngine.Free;
   end;
 end;
 
 begin
-  // ReportMemoryLeaksOnShutdown := True;
   IsMultiThread := True;
 
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
 

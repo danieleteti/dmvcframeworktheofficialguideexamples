@@ -8,12 +8,6 @@ uses
   EntitiesU;
 
 type
-  /// <summary>
-  /// A small service that produces Customer data. In a real
-  /// application this would talk to a database or an external
-  /// API. Here it returns in-memory sample data so we can focus
-  /// on how a Functional Action consumes an injected service.
-  /// </summary>
   ICustomerService = interface
     ['{0E2B0D8E-3C7A-4C5E-9B0A-6F8D2E1A7B44}']
     function GetAll: TObjectList<TCustomer>;
@@ -38,8 +32,6 @@ begin
   Container.RegisterType(TCustomerService, ICustomerService,
     TRegistrationType.SingletonPerRequest);
 end;
-
-{ TCustomerService }
 
 function TCustomerService.GetAll: TObjectList<TCustomer>;
 begin

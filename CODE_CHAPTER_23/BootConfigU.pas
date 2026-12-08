@@ -7,9 +7,6 @@
 // https://github.com/danieleteti/delphimvcframework
 //
 // ***************************************************************************
-//
-// Minimal startup configuration shared by every Chapter 23 variant:
-// dotEnv + a console logger. Call Boot once, before any LogI call.
 
 unit BootConfigU;
 

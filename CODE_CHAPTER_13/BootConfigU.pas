@@ -10,9 +10,6 @@
 
 unit BootConfigU;
 
-// Startup configuration: dotEnv and LoggerPro. Call Boot once, before any
-// LogI call.
-
 interface
 
 procedure Boot;
@@ -29,8 +26,6 @@ uses
   MVCFramework.DotEnv,
   MVCFramework.Commons,
   MVCFramework.Logger;
-
-{ --- private ---------------------------------------------------------------- }
 
 procedure ConfigDotEnv;
 begin
@@ -65,8 +60,6 @@ begin
     ;
   SetDefaultLogger(lBuilder.Build);
 end;
-
-{ --- public ----------------------------------------------------------------- }
 
 procedure Boot;
 begin

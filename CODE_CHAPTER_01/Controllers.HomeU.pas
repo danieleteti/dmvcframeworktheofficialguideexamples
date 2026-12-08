@@ -27,14 +27,12 @@ type
     [MVCHTTPMethod([httpGET])]
     [MVCProduces(TMVCMediaType.TEXT_PLAIN)]
     function GetReversedString(const Value: String): String;
-
   end;
 
 implementation
 
 uses
   System.StrUtils, System.SysUtils, MVCFramework.Logger;
-
 
 function THomeController.Index: String;
 begin

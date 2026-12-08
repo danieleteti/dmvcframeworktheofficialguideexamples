@@ -37,7 +37,6 @@ uses
 procedure RegisterServices(Container: IMVCServiceContainer);
 begin
   Container.RegisterType(TPeopleService, IPeopleService, TRegistrationType.SingletonPerRequest);
-  // Register other services here
 end;
 
 function TPeopleService.GetAll: TObjectList<TPerson>;
@@ -50,6 +49,5 @@ begin
     TPerson.Create(4, 'Michael', 'Faraday', EncodeDate(1867, 9, 22))
   ]);
 end;
-
 
 end.

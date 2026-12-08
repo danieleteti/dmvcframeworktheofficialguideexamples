@@ -1,6 +1,4 @@
-{{# Full Todo page. The header/footer chrome is pulled in only when the
-   ispage flag is True (a normal browser navigation). The list itself is
-   the same _rows.html partial the HTMX fragments reuse. #}}
+{{import "../lib/forms_bootstrap5.tpro" as f}}
 {{if ispage}}{{include "../partials/header.html"}}{{endif}}
 
   <div class="hero">
@@ -8,30 +6,44 @@
     <p class="lead">Add, complete, and delete todos. No page reloads.</p>
   </div>
 
-  {{# ---- Add form (its own fragment, reused on validation errors) ---- #}}
   <div id="todo-form-wrapper">
     {{include "form.html"}}
   </div>
 
-  {{# ---- Filter bar ---- #}}
+  <form id="todo-search" action="/web/todos" method="get" role="search">
+    {{set search := {
+      "autocomplete": "off",
+      "hx-get": "/web/todos",
+      "hx-trigger": "input changed delay:300ms, search",
+      "hx-target": "#todo-list-wrapper",
+      "hx-include": "closest form",
+      "hx-indicator": "#list-spinner"
+    }}}
+    {{set searchicon := "<svg width='16' height='16' viewBox='0 0 16 16' aria-hidden='true'><circle cx='7' cy='7' r='5' fill='none' stroke='currentColor' stroke-width='2'/><path d='M11 11l4 4' stroke='currentColor' stroke-width='2'/></svg>"}}
+    {{>f.input("q", label="Search todos", type="search", model=query, labelclass="visually-hidden", placeholder="Search todos", prepend=searchicon, attrs=search)}}
+  </form>
+
   <div class="btn-group mb-3" role="group" id="todo-filter">
     <button type="button"
       class="btn btn-sm {{if filter|eq,"all"}}btn-primary{{else}}btn-outline-primary{{endif}}"
       hx-get="/web/todos?filter=all"
       hx-target="#todo-list-wrapper"
       hx-swap="innerHTML"
+      hx-include="[name='q']"
       hx-indicator="#list-spinner">All</button>
     <button type="button"
       class="btn btn-sm {{if filter|eq,"active"}}btn-primary{{else}}btn-outline-primary{{endif}}"
       hx-get="/web/todos?filter=active"
       hx-target="#todo-list-wrapper"
       hx-swap="innerHTML"
+      hx-include="[name='q']"
       hx-indicator="#list-spinner">Active</button>
     <button type="button"
       class="btn btn-sm {{if filter|eq,"completed"}}btn-primary{{else}}btn-outline-primary{{endif}}"
       hx-get="/web/todos?filter=completed"
       hx-target="#todo-list-wrapper"
       hx-swap="innerHTML"
+      hx-include="[name='q']"
       hx-indicator="#list-spinner">Completed</button>
     <span class="ms-3 align-self-center text-secondary small"
       id="list-spinner">
@@ -40,7 +52,6 @@
     </span>
   </div>
 
-  {{# ---- List (swapped by filter, add, toggle, delete) ---- #}}
   <div id="todo-list-wrapper">
     {{include "list.html"}}
   </div>

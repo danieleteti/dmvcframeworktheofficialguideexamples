@@ -55,29 +55,24 @@ type
     [MVCHTTPMethods([httpDELETE])]
     function DeleteProduct(const ID: Integer): IMVCResponse;
 
-    // Filtered read using an RQL expression from the query string.
     [MVCPath('/search')]
     [MVCHTTPMethods([httpGET])]
     function SearchProducts(
       [MVCFromQueryString('rql', '')] const RQL: string)
       : IMVCResponse;
 
-    // Filtered read using the custom repository method.
     [MVCPath('/affordable')]
     [MVCHTTPMethods([httpGET])]
     function GetAffordable(
       [MVCFromQueryString('max', '100')] const MaxPrice: Currency)
       : IMVCResponse;
 
-    // Read backed by a named SQL query declared on the entity.
     [MVCPath('/lowstock')]
     [MVCHTTPMethods([httpGET])]
     function GetLowStock(
       [MVCFromQueryString('threshold', '5')]
       const Threshold: Integer): IMVCResponse;
 
-    // A multi-step write wrapped in a transaction: either both
-    // products are inserted, or neither is.
     [MVCPath('/restock')]
     [MVCHTTPMethods([httpPOST])]
     function Restock(
@@ -91,8 +86,6 @@ uses
   Data.DB,
   System.SysUtils,
   MVCFramework.ActiveRecord;
-
-{ TProductsController }
 
 constructor TProductsController.Create(
   Products: IMVCRepository<TProduct>;
@@ -134,7 +127,7 @@ end;
 function TProductsController.DeleteProduct(
   const ID: Integer): IMVCResponse;
 begin
-  var lProduct := fProducts.GetByPK(ID);
+  var lProduct := ToFree<TProduct>(fProducts.GetByPK(ID));
   fProducts.Delete(lProduct);
   Result := NoContentResponse;
 end;
@@ -162,16 +155,10 @@ end;
 function TProductsController.Restock(
   const Products: TObjectList<TProduct>): IMVCResponse;
 begin
-  // UseTransactionContext opens a transaction on the current
-  // connection and commits it when the block ends normally. If
-  // anything inside the block raises, the managed record rolls
-  // the whole transaction back: it is all or nothing.
   begin
     var lTx := TMVCRepository.UseTransactionContext;
     for var lProduct in Products do
     begin
-      // A business rule enforced mid-transaction. Violating it
-      // raises, so every Insert already done is rolled back.
       if lProduct.Stock < 0 then
         raise EMVCException.Create(HTTP_STATUS.BadRequest,
           'Stock cannot be negative');

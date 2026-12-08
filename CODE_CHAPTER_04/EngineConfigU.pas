@@ -22,19 +22,14 @@ implementation
 uses
   Controller.RendersU,
   MVCFramework.Commons,
-  MVCFramework.Middleware.CORS,
-  MVCFramework.Middleware.Compression;
+  MVCFramework.Filters;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // Controllers
   AEngine.AddController(TRendersController);
-  // Controllers - END
 
-  // Middleware
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  AEngine.AddMiddleware(TMVCCORSMiddleware.Create);
-  // Middleware - END
+  AEngine.Use(CORSHTTPFilter('*'));
+  AEngine.Use(CompressionHTTPFilter(1024));
 end;
 
 end.

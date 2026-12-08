@@ -24,7 +24,7 @@ uses
   MVCFramework.Server.Intf,
   MVCFramework.Server.Factory,
   MVCFramework.Container,
-  FireDAC.Phys.PG, // links the FireDAC PostgreSQL driver
+  FireDAC.Phys.PG,
   FireDAC.Phys.PGDef,
   Controllers.HomeU in 'Controllers.HomeU.pas',
   Controllers.CatalogU in 'Controllers.CatalogU.pas',
@@ -80,11 +80,10 @@ begin
 end;
 
 begin
-  // ReportMemoryLeaksOnShutdown := True;
   IsMultiThread := True;
 
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler + DB connection def
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
 

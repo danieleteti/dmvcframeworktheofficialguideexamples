@@ -10,11 +10,6 @@
 
 unit MetricsU;
 
-// A tiny, thread-safe metrics registry that renders Prometheus text
-// exposition format. DMVCFramework 3.5.0 has no built-in Prometheus
-// middleware, so this is the small amount of plumbing the chapter builds
-// on top of the framework's middleware hooks.
-
 interface
 
 uses
@@ -67,8 +62,6 @@ begin
   Result := GRegistry;
 end;
 
-{ TMetric }
-
 constructor TMetric.Create(const AName, AHelp: string;
   const AKind: TMetricKind);
 begin
@@ -78,8 +71,6 @@ begin
   FKind := AKind;
   FValue := 0;
 end;
-
-{ TMetricsRegistry }
 
 constructor TMetricsRegistry.Create;
 begin

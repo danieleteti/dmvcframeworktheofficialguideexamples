@@ -10,10 +10,6 @@
 
 unit ServicesU;
 
-// A trivial service exposed through an interface. The Minimal API resolves
-// any INTERFACE handler parameter from the DI container, so declaring an
-// IStatsService argument is all it takes to have one injected.
-
 interface
 
 type
@@ -35,8 +31,6 @@ uses
 
 function TStatsService.TotalBooks: Integer;
 begin
-  // Runs inside the request, so the ActiveRecord connection opened by the
-  // group's filter is available here.
   Result := TMVCActiveRecord.Count<TBook>();
 end;
 

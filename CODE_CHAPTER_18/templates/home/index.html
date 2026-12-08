@@ -1,12 +1,10 @@
-{{# HOME PAGE - extends baselayout.html #}}
 {{extends "../baselayout.html"}}
 
 {{block "title"}}Home{{endblock}}
 
 {{block "body"}}
 
-{{# A macro is a reusable, parameterized fragment, called with {{>name(args)}}. #}}
-{{macro chip(text, variant)}}
+{{macro chip(text, variant="primary")}}
   <span class="badge brand-mono text-bg-{{:variant}}">{{:text}}</span>
 {{endmacro}}
 
@@ -16,8 +14,8 @@
       Server-side HTML, rendered by TemplatePro on DelphiMVCFramework.
     </p>
     <p class="mb-0">
-      {{>chip(dmvc_version, "primary")}}
-      {{>chip(current_date, "secondary")}}
+      {{>chip(dmvc_version)}}
+      {{>chip(current_date, variant="secondary")}}
     </p>
   </div>
 

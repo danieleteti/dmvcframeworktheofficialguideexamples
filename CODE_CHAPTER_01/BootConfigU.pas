@@ -10,9 +10,6 @@
 
 unit BootConfigU;
 
-// Startup configuration: dotEnv, LoggerPro, DMVC profiler, TemplatePro context.
-// Call Boot once, before any LogI/LogW/LogE call.
-
 interface
 
 procedure Boot;
@@ -20,7 +17,7 @@ procedure Boot;
 implementation
 
 uses
-  System.SysUtils,  
+  System.SysUtils,
   LoggerPro,
   LoggerPro.Builder,
   LoggerPro.ConsoleAppender,
@@ -30,28 +27,22 @@ uses
   MVCFramework.Commons,
   MVCFramework.Logger;
 
-{ --- private ---------------------------------------------------------------- }
-
 procedure ConfigDotEnv;
 begin
-  // .UseLogger intentionally omitted: the dotEnv fallback calls LogI, which would
-  // create a default logger before ConfigLogger installs the configured one.
   dotEnvConfigure(
     function: IMVCDotEnv
     begin
       Result := NewDotEnv
                  .UseStrategy(TMVCDotEnvPriority.FileThenEnv)
-                                     //if available, by default, loads default environment (.env)
-                 .UseProfile('test') //if available loads the test environment (.env.test)
-                 .UseProfile('prod') //if available loads the prod environment (.env.prod)
-                 .Build(AppPath);    //uses the executable folder to look for .env* files
+                 .UseProfile('test')
+                 .UseProfile('prod')
+                 .Build(AppPath);
     end);
 end;
 
 procedure ConfigLogger;
 var
   lBuilder: ILoggerProBuilder;
-  
 begin
   lBuilder := LoggerProBuilder
     .WithDefaultMinimumLevel(TLogType.Debug)
@@ -64,16 +55,14 @@ begin
       .WithFileBaseName(dotEnv.Env('logger.file.basename', 'GettingStarted'))
       .WithMaxFileSizeInKB(dotEnv.Env('logger.file.max_kb', 10000))
       .WithMaxBackupFiles(dotEnv.Env('logger.file.max_backups', 5))
-      .Done
-    ;
-
+      .Done;
 
   SetDefaultLogger(lBuilder.Build);
 end;
 
 procedure ConfigProfiler;
 begin
-{$IF CompilerVersion >= 34} //SYDNEY+
+{$IF CompilerVersion >= 34}
   if dotEnv.Env('dmvc.profiler.enabled', False) then
   begin
     Profiler.ProfileLogger := Log;
@@ -82,8 +71,6 @@ begin
   end;
 {$ENDIF}
 end;
-
-{ --- public ----------------------------------------------------------------- }
 
 procedure Boot;
 begin

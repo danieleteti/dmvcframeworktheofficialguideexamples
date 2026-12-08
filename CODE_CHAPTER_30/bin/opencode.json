@@ -1,0 +1,11 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "Ch30MCPServer": {
+        "type": "local",
+        "command": [".\\Ch30MCPServer.exe", "--transport", "stdio"]
+      }
+    }
+  }
+}

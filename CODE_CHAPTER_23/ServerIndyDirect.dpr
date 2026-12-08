@@ -7,10 +7,6 @@
 // https://github.com/danieleteti/delphimvcframework
 //
 // ***************************************************************************
-//
-// Chapter 23 - Indy direct variant (the book default).
-// Builds the server with TMVCServerFactory.CreateIndyDirect and serves the
-// shared TPingController on port 8021.
 
 program ServerIndyDirect;
 
@@ -32,23 +28,23 @@ uses
 
 procedure RunServer(APort: Integer);
 var
-  LEngine: TMVCEngine;
-  LServer: IMVCIndyServer;
+  lEngine: TMVCEngine;
+  lServer: IMVCIndyServer;
 begin
-  LEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  lEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.ServerName] := 'Indy direct';
+      AConfig[TMVCConfigKey.ServerName] := 'Indy direct';
     end);
   try
-    ConfigureEngine(LEngine);
-    LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
+    ConfigureEngine(lEngine);
+    lServer := TMVCServerFactory.CreateIndyDirect(lEngine);
     LogI('Starting on http://localhost:' + APort.ToString +
       ' (Indy direct). Press Ctrl+C to shut down.');
-    LServer.RunAndWait(APort);
-    LServer := nil;
+    lServer.RunAndWait(APort);
+    lServer := nil;
   finally
-    LEngine.Free;
+    lEngine.Free;
   end;
 end;
 

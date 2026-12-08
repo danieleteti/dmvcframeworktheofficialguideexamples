@@ -1,2 +1,2 @@
-Hello from the static files middleware!
-This file is served by TMVCStaticFilesMiddleware from the .\www folder.
+Hello from the static files of Chapter 14!
+This file is served by FileServerBundle from the .\www folder.

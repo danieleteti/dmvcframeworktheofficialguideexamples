@@ -1,0 +1,57 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=JetBrains+Mono:wght@500&display=swap');
+
+:root {
+  --brand-accent: #fbbf24;
+  --brand-accent-strong: #b8740a;
+}
+
+[data-bs-theme="light"] {
+  --bs-primary: var(--brand-accent-strong);
+  --bs-primary-rgb: 184, 116, 10;
+  --bs-link-color: var(--brand-accent-strong);
+  --bs-link-hover-color: #8f5a06;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--brand-accent);
+  --bs-btn-border-color: var(--brand-accent);
+  --bs-btn-hover-bg: var(--brand-accent-strong);
+  --bs-btn-hover-border-color: var(--brand-accent-strong);
+  --bs-btn-color: #1a1a1a;
+  --bs-btn-hover-color: #1a1a1a;
+}
+
+body { font-family: 'Outfit', system-ui, sans-serif; }
+code, pre { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+
+.hero {
+  text-align: center;
+  padding: 3rem 1.5rem 2.25rem;
+  margin-bottom: 1.5rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(180deg,
+    rgba(251, 191, 36, 0.08) 0%, transparent 100%);
+}
+.hero h1 {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  margin-bottom: 0.6rem;
+}
+.hero p.lead { color: var(--bs-secondary-color); }
+
+.badge.brand-mono {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 500;
+}
+
+.section-label {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--brand-accent-strong);
+  margin-bottom: 0.75rem;
+}

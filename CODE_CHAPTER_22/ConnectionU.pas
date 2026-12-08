@@ -10,10 +10,6 @@
 
 unit ConnectionU;
 
-// Local SQLite setup for the chapter. The database file lives
-// next to the executable; on first run we create the schema and
-// seed a few products, so the project is self-contained.
-
 interface
 
 const

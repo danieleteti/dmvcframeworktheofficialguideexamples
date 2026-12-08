@@ -23,65 +23,65 @@ uses
 type
   [MVCPath('/web')]
   TTodoController = class(TMVCController)
+  private
+    fTodos: TObjectList<TTodo>;
+    function RenderEditForm(AModel, AErrors: TObject;
+      const AID: Integer): String;
   protected
     procedure OnBeforeAction(Context: TWebContext;
       const AActionName: string; var Handled: Boolean); override;
 
-    // Shared rendering: turn the current filter into a ViewData list
-    // (first page only) and render either the full page or just the
-    // list fragment, depending on whether HTMX asked for it.
-    function RenderList(const AFilter: TTodoFilter): String;
+    function RenderList(const AFilter: TTodoFilter;
+      const ASearch: String): String;
 
-    // Loads one page of rows into ViewData and tells the template
-    // whether to emit the infinite-scroll sentinel.
     procedure LoadPageData(const AFilter: TTodoFilter;
-      const APage: Integer);
+      const ASearch: String; const APage: Integer);
   public
-    // Full page on a normal browser hit, list fragment on an HTMX
-    // request: same data, the ispage flag decides how much chrome the
-    // template wraps around it.
+    destructor Destroy; override;
+
     [MVCPath]
     [MVCHTTPMethod([httpGET])]
     [MVCProduces(TMVCMediaType.TEXT_HTML)]
     function Index: String;
 
-    // The filter buttons (all / active / completed) land here with
-    // page=1. The infinite-scroll sentinel comes back here too, with
-    // page=2, 3, ... and gets just the next slice of rows.
     [MVCPath('/todos')]
     [MVCHTTPMethod([httpGET])]
     [MVCProduces(TMVCMediaType.TEXT_HTML)]
     function ListTodos(
       [MVCFromQueryString('filter', 'all')] AFilter: String;
-      [MVCFromQueryString('page', 1)] APage: Integer): String;
+      [MVCFromQueryString('page', 1)] APage: Integer;
+      [MVCFromQueryString('q', '')] ASearch: String): String;
 
-    // Add a todo from the form. On invalid input we return the form
-    // fragment with inline errors instead of touching the store.
     [MVCPath('/todos')]
     [MVCHTTPMethod([httpPOST])]
     [MVCProduces(TMVCMediaType.TEXT_HTML)]
     function AddTodo(
       [MVCFromContentField('title')] ATitle: String): String;
 
-    // Flip the done flag and swap the single row back in.
     [MVCPath('/todos/($AID)/toggle')]
     [MVCHTTPMethod([httpPUT])]
     [MVCProduces(TMVCMediaType.TEXT_HTML)]
     function ToggleTodo(AID: Integer): String;
 
-    // Delete a todo. We return an empty body so HTMX swaps the row
-    // away, and we ask the client to refresh the active-count badge.
     [MVCPath('/todos/($AID)')]
     [MVCHTTPMethod([httpDELETE])]
     [MVCProduces(TMVCMediaType.TEXT_HTML)]
     function DeleteTodo(AID: Integer): String;
 
-    // Tiny fragment with the active-count text. The badge reloads it
-    // on the todoChanged event after a toggle or a delete.
     [MVCPath('/todos/count')]
     [MVCHTTPMethod([httpGET])]
     [MVCProduces(TMVCMediaType.TEXT_HTML)]
     function CountTodos: String;
+
+    [MVCPath('/todos/($AID:int)/edit')]
+    [MVCHTTPMethod([httpGET])]
+    [MVCProduces(TMVCMediaType.TEXT_HTML)]
+    function EditTodo(AID: Integer): String;
+
+    [MVCPath('/todos/($AID:int)/edit')]
+    [MVCHTTPMethod([httpPOST])]
+    [MVCProduces(TMVCMediaType.TEXT_HTML)]
+    function SaveTodo(AID: Integer): IMVCResponse;
   end;
 
 implementation
@@ -89,11 +89,11 @@ implementation
 uses
   System.SysUtils,
   System.DateUtils,
+  System.NetEncoding,
   MVCFramework.HTMX,
   MVCFramework.ValidationEngine;
 
 const
-  // Small on purpose, so infinite scroll kicks in with the seed data.
   PAGE_SIZE = 6;
 
 function FilterFromString(const AValue: String): TTodoFilter;
@@ -116,50 +116,92 @@ begin
   end;
 end;
 
-{ TTodoController }
+procedure ReadTodo(ATodo: TTodo;
+  const AFields, AErrors: TDictionary<String, String>);
+
+  function Field(const AName: String): String;
+  begin
+    if not AFields.TryGetValue(AName, Result) then
+      Result := '';
+  end;
+
+var
+  lDue: TDateTime;
+  lErrors: TDictionary<String, String>;
+  lPair: TPair<String, String>;
+begin
+  ATodo.Title := Field('title').Trim;
+  if Field('duedate') = '' then
+    ATodo.DueDate.Clear
+  else if TryISO8601ToDate(Field('duedate'), lDue, True) then
+    ATodo.DueDate := DateOf(lDue)
+  else
+    AErrors.AddOrSetValue('duedate', 'Enter a valid date');
+  ATodo.Done := SameText(Field('done'), 'true');
+
+  if not TMVCValidationEngine.Validate(ATodo, lErrors) then
+    try
+      for lPair in lErrors do
+        if not AErrors.ContainsKey(LowerCase(lPair.Key)) then
+          AErrors.Add(LowerCase(lPair.Key), lPair.Value);
+    finally
+      lErrors.Free;
+    end;
+end;
+
+destructor TTodoController.Destroy;
+begin
+  fTodos.Free;
+  inherited;
+end;
 
 procedure TTodoController.OnBeforeAction(Context: TWebContext;
   const AActionName: string; var Handled: Boolean);
 begin
   inherited;
-  // Global ViewData consumed by the templates on every render.
   ViewData['app_name'] := 'HtmxTodo';
   ViewData['dmvc_version'] := DMVCFRAMEWORK_VERSION;
   ViewData['current_year'] := YearOf(Now);
   ViewData['page_id'] := 'todo';
-  // Defaults so the form template can render cleanly on a fresh page.
   ViewData['title_value'] := '';
   ViewData['title_error'] := '';
 end;
 
 procedure TTodoController.LoadPageData(const AFilter: TTodoFilter;
-  const APage: Integer);
+  const ASearch: String; const APage: Integer);
 var
   lHasMore: Boolean;
 begin
-  ViewData['todos'] :=
-    TodoRepository.GetPage(AFilter, APage, PAGE_SIZE, lHasMore);
+  fTodos.Free;
+  fTodos := TodoRepository.GetPage(AFilter, ASearch, APage, PAGE_SIZE,
+    lHasMore);
+  ViewData['todos'] := fTodos;
   ViewData['filter'] := FilterToString(AFilter);
+  ViewData['q'] := ASearch;
   ViewData['active_count'] := TodoRepository.ActiveCount;
   ViewData['page'] := APage;
   ViewData['next_page'] := APage + 1;
   ViewData['has_more'] := lHasMore;
 end;
 
-function TTodoController.RenderList(const AFilter: TTodoFilter): String;
+function TTodoController.RenderList(const AFilter: TTodoFilter;
+  const ASearch: String): String;
+var
+  lURL: String;
 begin
-  LoadPageData(AFilter, 1);
+  LoadPageData(AFilter, ASearch, 1);
+  ViewData['query'] := Context.Request.QueryParams;
 
-  // The ispage flag is what the templates honor. On a full-page request
-  // it is True, so index.html pulls in the header/footer chrome. On an
-  // HTMX request we render only the list fragment.
-  if Context.Request.IsHTMX then
+  Context.Response.SetCustomHeader('Vary', 'HX-Request');
+
+  if Context.Request.IsHTMX and not Context.Request.HXIsBoosted and
+    not Context.Request.HXIsHistoryRestoreRequest then
   begin
     ViewData['ispage'] := False;
-    // Reflect the active filter in the browser's address bar, so a
-    // refresh, a bookmark or the back button all land on this view.
-    Context.Response.HXSetPushUrl(
-      '/web/todos?filter=' + FilterToString(AFilter));
+    lURL := '/web/todos?filter=' + FilterToString(AFilter);
+    if ASearch <> '' then
+      lURL := lURL + '&q=' + TNetEncoding.URL.Encode(ASearch);
+    Context.Response.HXSetPushUrl(lURL);
     Result := RenderView('todo/list');
   end
   else
@@ -171,22 +213,20 @@ end;
 
 function TTodoController.Index: String;
 begin
-  Result := RenderList(tfAll);
+  Result := RenderList(tfAll, '');
 end;
 
 function TTodoController.ListTodos(
   [MVCFromQueryString('filter', 'all')] AFilter: String;
-  [MVCFromQueryString('page', 1)] APage: Integer): String;
+  [MVCFromQueryString('page', 1)] APage: Integer;
+  [MVCFromQueryString('q', '')] ASearch: String): String;
 begin
   if APage <= 1 then
   begin
-    // First page: the whole list block (or full page).
-    Result := RenderList(FilterFromString(AFilter));
+    Result := RenderList(FilterFromString(AFilter), ASearch);
     Exit;
   end;
-  // A later page comes from the infinite-scroll sentinel: just the
-  // next slice of rows plus a fresh sentinel.
-  LoadPageData(FilterFromString(AFilter), APage);
+  LoadPageData(FilterFromString(AFilter), ASearch, APage);
   ViewData['ispage'] := False;
   Result := RenderView('todo/page');
 end;
@@ -197,14 +237,6 @@ var
   lTodo: TTodo;
   lErrors: TDictionary<string, string>;
 begin
-  // Validate the typed title with the same engine the REST layer
-  // uses for [MVCFromBody]. We drive it by hand here because the
-  // input arrived as a form field, not as a JSON body.
-  // Browsers encode form spaces as '+' in an
-  // application/x-www-form-urlencoded body, so turn them back into
-  // spaces before we store the title.
-  ATitle := ATitle.Replace('+', ' ');
-
   lTodo := TTodo.Create;
   try
     lTodo.Title := ATitle.Trim;
@@ -214,9 +246,6 @@ begin
         ViewData['ispage'] := False;
         ViewData['title_value'] := ATitle;
         ViewData['title_error'] := lErrors['Title'];
-        // 422 keeps the semantics honest. We also retarget the swap
-        // to the form wrapper, because the form's default target is
-        // the list. The form fragment comes back with the error.
         Context.Response.StatusCode :=
           HTTP_STATUS.UnprocessableEntity;
         Context.Response.HXSetRetarget('#todo-form-wrapper');
@@ -232,9 +261,8 @@ begin
     lTodo.Free;
   end;
 
-  // Success: render the refreshed first page and refresh the badge.
   Context.Response.HXTriggerClientEvent('todoChanged');
-  LoadPageData(tfAll, 1);
+  LoadPageData(tfAll, '', 1);
   ViewData['ispage'] := False;
   Result := RenderView('todo/list');
 end;
@@ -249,17 +277,19 @@ begin
     Context.Response.StatusCode := HTTP_STATUS.NotFound;
     Exit('');
   end;
-  // Refresh the active-count badge on the same response.
-  Context.Response.HXTriggerClientEvent('todoChanged');
-  ViewData['todo'] := lTodo;
-  ViewData['ispage'] := False;
-  Result := RenderView('todo/row');
+  try
+    Context.Response.HXTriggerClientEvent('todoChanged');
+    ViewData['todo'] := lTodo;
+    ViewData['ispage'] := False;
+    Result := RenderView('todo/row');
+  finally
+    lTodo.Free;
+  end;
 end;
 
 function TTodoController.DeleteTodo(AID: Integer): String;
 begin
   TodoRepository.Delete(AID);
-  // Empty body + outerHTML swap on the row = the row disappears.
   Context.Response.HXTriggerClientEvent('todoChanged');
   Result := '';
 end;
@@ -267,6 +297,58 @@ end;
 function TTodoController.CountTodos: String;
 begin
   Result := Format('%d item(s) left', [TodoRepository.ActiveCount]);
+end;
+
+function TTodoController.RenderEditForm(AModel, AErrors: TObject;
+  const AID: Integer): String;
+begin
+  ViewData['formModel'] := AModel;
+  if AErrors <> nil then
+    ViewData['formErrors'] := AErrors;
+  ViewData['form_action'] := Format('/web/todos/%d/edit', [AID]);
+  Result := RenderView('todo/edit');
+end;
+
+function TTodoController.EditTodo(AID: Integer): String;
+var
+  lTodo: TTodo;
+begin
+  lTodo := TodoRepository.Find(AID);
+  if lTodo = nil then
+    raise EMVCException.Create(HTTP_STATUS.NotFound, 'Todo not found');
+  try
+    Result := RenderEditForm(lTodo, nil, AID);
+  finally
+    lTodo.Free;
+  end;
+end;
+
+function TTodoController.SaveTodo(AID: Integer): IMVCResponse;
+var
+  lTodo: TTodo;
+  lErrors: TDictionary<String, String>;
+  lPage: TMVCHTMLResponse;
+begin
+  lTodo := TodoRepository.Find(AID);
+  if lTodo = nil then
+    raise EMVCException.Create(HTTP_STATUS.NotFound, 'Todo not found');
+  lErrors := TDictionary<String, String>.Create;
+  try
+    ReadTodo(lTodo, Context.Request.ContentFields, lErrors);
+    if lErrors.Count = 0 then
+    begin
+      TodoRepository.Update(lTodo);
+      Exit(RedirectResponse('/web'));
+    end;
+    lPage := TMVCHTMLResponse.Create;
+    Result := lPage;
+    lPage.StatusCode := HTTP_STATUS.UnprocessableEntity;
+    lPage.HTMLBody := RenderEditForm(Context.Request.ContentFields,
+      lErrors, AID);
+  finally
+    lErrors.Free;
+    lTodo.Free;
+  end;
 end;
 
 end.

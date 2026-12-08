@@ -22,17 +22,13 @@ implementation
 uses
   System.IOUtils,
   MVCFramework.Commons,
-  MVCFramework.Middleware.StaticFiles;
+  MVCFramework.Filters;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // The HTTP engine only serves the static dashboard page. The
-  // live values arrive over the WebSocket server on its own port.
-  AEngine.AddMiddleware(
-    TMVCStaticFilesMiddleware.Create(
-      '/',
-      TPath.Combine(AppPath, 'www'),
-      'index.html'));
+  AEngine.Use(FileServerBundle(
+    '/',
+    TPath.Combine(AppPath, 'www')));
 end;
 
 end.

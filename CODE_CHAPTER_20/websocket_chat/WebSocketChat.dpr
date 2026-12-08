@@ -35,19 +35,15 @@ const
 var
   gRoom: TChatRoom;
 
-// Wire the WebSocket lifecycle handlers. Each connecting client
-// has already announced its name through the Sec-WebSocket-Protocol
-// header, so the framework hands it to us as ClientId.
 procedure ConfigureWebSocket(AServer: TMVCWebSocketServer);
 begin
+  AServer.MaxPayloadLength := 64 * 1024;
+
   AServer.OnLog := procedure(const AMessage: string)
     begin
       LogI('[WS] ' + AMessage);
     end;
 
-  // A client connected: name it, drop it into the lobby group,
-  // replay the recent history to it, then announce the arrival to
-  // everyone in the group.
   AServer.OnClientConnect := procedure(AClient: TWebSocketClient)
     var
       LLine: string;
@@ -63,9 +59,6 @@ begin
           [AClient.Username, AClient.ConnectedUsersCount]));
     end;
 
-  // A text message arrived: format it, remember it, and fan it out
-  // to the whole group (the sender included, so its own line is
-  // echoed back from the server).
   AServer.OnMessage := procedure(AClient: TWebSocketClient;
     const AMessage: string)
     var
@@ -76,7 +69,6 @@ begin
       AClient.SendToGroup(LOBBY, LLine);
     end;
 
-  // A client left: tell the remaining members of the group.
   AServer.OnClientDisconnect := procedure(AClient: TWebSocketClient)
     begin
       AClient.SendToGroup(LOBBY,
@@ -94,48 +86,48 @@ end;
 
 procedure RunServer(AHttpPort, AWebSocketPort: Integer);
 var
-  LEngine: TMVCEngine;
-  LServer: IMVCServer;
-  LWSServer: TMVCWebSocketServer;
+  lEngine: TMVCEngine;
+  lServer: IMVCServer;
+  lWSServer: TMVCWebSocketServer;
 begin
-  LEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  lEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.DefaultContentType] :=
+      AConfig[TMVCConfigKey.DefaultContentType] :=
         dotEnv.Env('dmvc.default.content_type',
         TMVCConstants.DEFAULT_CONTENT_TYPE);
-      Config[TMVCConfigKey.DefaultContentCharset] :=
+      AConfig[TMVCConfigKey.DefaultContentCharset] :=
         dotEnv.Env('dmvc.default.content_charset',
         TMVCConstants.DEFAULT_CONTENT_CHARSET);
-      Config[TMVCConfigKey.AllowUnhandledAction] :=
+      AConfig[TMVCConfigKey.AllowUnhandledAction] :=
         dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
-      Config[TMVCConfigKey.LoadSystemControllers] :=
+      AConfig[TMVCConfigKey.LoadSystemControllers] :=
         dotEnv.Env('dmvc.load_system_controllers', 'false');
-      Config[TMVCConfigKey.ExposeServerSignature] :=
+      AConfig[TMVCConfigKey.ExposeServerSignature] :=
         dotEnv.Env('dmvc.expose_server_signature', 'false');
-      Config[TMVCConfigKey.ExposeXPoweredBy] :=
+      AConfig[TMVCConfigKey.ExposeXPoweredBy] :=
         dotEnv.Env('dmvc.expose_x_powered_by', 'true');
     end);
   try
-    ConfigureEngine(LEngine);
+    ConfigureEngine(lEngine);
 
-    LWSServer := TMVCWebSocketServer.Create(AWebSocketPort);
+    lWSServer := TMVCWebSocketServer.Create(AWebSocketPort);
     try
-      ConfigureWebSocket(LWSServer);
-      LWSServer.Active := True;
+      ConfigureWebSocket(lWSServer);
+      lWSServer.Active := True;
       LogI(Format('WebSocket server on ws://localhost:%d/',
         [AWebSocketPort]));
 
-      LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
+      lServer := TMVCServerFactory.CreateIndyDirect(lEngine);
       LogI(Format('HTTP client on http://localhost:%d/',
         [AHttpPort]));
-      LServer.RunAndWait(AHttpPort);
-      LServer := nil;
+      lServer.RunAndWait(AHttpPort);
+      lServer := nil;
     finally
-      LWSServer.Free;
+      lWSServer.Free;
     end;
   finally
-    LEngine.Free;
+    lEngine.Free;
   end;
 end;
 

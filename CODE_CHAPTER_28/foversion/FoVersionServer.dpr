@@ -20,7 +20,7 @@ uses
   MVCFramework.Signal,
   MVCFramework.Server.Intf,
   MVCFramework.Server.Factory,
-  MVCFramework.Middleware.ActiveRecord,
+  MVCFramework.Filters.ActiveRecord,
   MVCFramework.SQLGenerators.Sqlite,
   Controllers.CustomersU in 'Controllers.CustomersU.pas',
   EntitiesU in 'EntitiesU.pas',
@@ -30,29 +30,25 @@ uses
 
 procedure RunServer(aPort: Integer);
 var
-  LEngine: TMVCEngine;
-  LServer: IMVCServer;
+  lEngine: TMVCEngine;
+  lServer: IMVCServer;
 begin
-  LEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  lEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.DefaultContentType] :=
+      AConfig[TMVCConfigKey.DefaultContentType] :=
         TMVCConstants.DEFAULT_CONTENT_TYPE;
-      Config[TMVCConfigKey.ExposeServerSignature] := 'false';
+      AConfig[TMVCConfigKey.ExposeServerSignature] := 'false';
     end);
   try
-    LEngine.AddController(TCustomersController);
-    // One per-request connection bound to the SQLite def we registered
-    // at startup. The middleware opens it before each action and frees
-    // it after, so controllers just call TMVCActiveRecord.
-    LEngine.AddMiddleware(
-      TMVCActiveRecordMiddleware.Create(CON_DEF_NAME));
-    LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
+    lEngine.AddController(TCustomersController);
+    lEngine.Use(ActiveRecordHTTPFilter(CON_DEF_NAME, ''));
+    lServer := TMVCServerFactory.CreateIndyDirect(lEngine);
     LogI('foVersion demo on http://localhost:' + aPort.ToString);
-    LServer.RunAndWait(aPort);
-    LServer := nil;
+    lServer.RunAndWait(aPort);
+    lServer := nil;
   finally
-    LEngine.Free;
+    lEngine.Free;
   end;
 end;
 

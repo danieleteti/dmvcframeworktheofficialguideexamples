@@ -1,0 +1,28 @@
+trim       [{{:padded|trim}}]
+replace    {{:hero.RealName|replace,"Bruce","Robert Bruce"}}
+join       {{:heroes|join,", ","Alias"}}
+length     {{:heroes|length}} / {{:hero.Alias|length}}
+pluralize  {{:one}} {{:one|pluralize,"hero","heroes"}}, {{:three}} {{:three|pluralize,"hero","heroes"}}, {{:zero}} {{:zero|pluralize,"hero","heroes"}}
+first      {{set lead := heroes|first}}{{:lead.Alias}}
+last       {{set tail := heroes|last}}{{:tail.Alias}}
+striptags  {{:html|striptags}}
+wordwrap
+{{:hero.Notes|wordwrap,12}}
+wordwrap@  {{:notes|wordwrap,@(width)}}
+nl2br      {{:notes|nl2br}}
+nl2br-raw-escape {{:notes}}
+isdatetime {{if iso|isdatetime}}yes{{else}}no{{endif}} / {{if padded|isdatetime}}yes{{else}}no{{endif}}
+iso        {{:iso|formatdatetime,"yyyy-mm-dd hh:nn"}} | {{:iso|datetostr}}
+attr       {{:hero|attr,field_name}}
+xmlattr    {{set a := {"hx-get": "/web/heroes?q=a&b", "required": true, "hidden": false, "title": "<x>"}}}<input{{:a|xmlattr}}>
+decimal    {{if price|gt,19.25}}gt{{else}}not gt{{endif}}
+round      {{:price|round,-2}}
+expr       {{@price * qty}}
+nullcmp    eq:{{if missing|eq,0}}T{{else}}F{{endif}} ne:{{if missing|ne,0}}T{{else}}F{{endif}} gt:{{if missing|gt,0}}T{{else}}F{{endif}}
+nullfilt   [{{:missing|uppercase}}]
+switch     {{switch hero.Rank}}{{case "founder"}}Founder{{case "member","reserve"}}Member{{default}}?{{endswitch}} {{switch missing}}{{case "x"}}x{{default}}null-default{{endswitch}}
+range      {{for i in range(3)}}{{:i}},{{endfor}} {{for p in range(1, three + 1)}}{{:p}};{{endfor}}
+dataset    {{for t in teams}}{{:t.name}};{{endfor}} {{:teams|length}}
+exprsemi   {{@"Total; " + price * qty}}
+exprnot    {{@not(zero > 1)}}
+exprshort  {{@(zero = 0) or (missing > 1)}}

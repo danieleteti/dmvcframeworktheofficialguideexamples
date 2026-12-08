@@ -34,54 +34,52 @@ uses
 
 {$R *.res}
 
-procedure RunServer(aPort: Integer);
+procedure RunServer(APort: Integer);
 var
-  LEngine: TMVCEngine;
-  LServer: IMVCServer;
+  lEngine: TMVCEngine;
+  lServer: IMVCServer;
 begin
-  LEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  lEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.DefaultContentType] :=
+      AConfig[TMVCConfigKey.DefaultContentType] :=
         dotEnv.Env('dmvc.default.content_type',
           TMVCConstants.DEFAULT_CONTENT_TYPE);
-      Config[TMVCConfigKey.DefaultContentCharset] :=
+      AConfig[TMVCConfigKey.DefaultContentCharset] :=
         dotEnv.Env('dmvc.default.content_charset',
           TMVCConstants.DEFAULT_CONTENT_CHARSET);
-      Config[TMVCConfigKey.AllowUnhandledAction] :=
+      AConfig[TMVCConfigKey.AllowUnhandledAction] :=
         dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
-      Config[TMVCConfigKey.LoadSystemControllers] :=
-        dotEnv.Env('dmvc.load_system_controllers', 'true');
-      Config[TMVCConfigKey.ServerName] :=
+      AConfig[TMVCConfigKey.LoadSystemControllers] :=
+        dotEnv.Env('dmvc.load_system_controllers', 'false');
+      AConfig[TMVCConfigKey.ServerName] :=
         dotEnv.Env('dmvc.server.name', 'DeployDemo');
-      Config[TMVCConfigKey.ExposeServerSignature] :=
+      AConfig[TMVCConfigKey.ExposeServerSignature] :=
         dotEnv.Env('dmvc.expose_server_signature', 'false');
-      Config[TMVCConfigKey.MaxRequestSize] :=
+      AConfig[TMVCConfigKey.ExposeXPoweredBy] :=
+        dotEnv.Env('dmvc.expose_x_powered_by', 'false');
+      AConfig[TMVCConfigKey.MaxRequestSize] :=
         dotEnv.Env('dmvc.max_request_size',
           IntToStr(TMVCConstants.DEFAULT_MAX_REQUEST_SIZE));
     end);
   try
-    ConfigureEngine(LEngine);
-    LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
+    ConfigureEngine(lEngine);
+    lServer := TMVCServerFactory.CreateIndyDirect(lEngine);
     LogI('Starting on http://localhost:' + APort.ToString +
       ' (Indy Direct). Press Ctrl+C to shut down.');
-    // RunAndWait = Listen + wait for a termination signal
-    // (Ctrl+C / SIGTERM) + Stop. This is the graceful-shutdown
-    // path: in-flight requests drain before the socket closes.
-    LServer.RunAndWait(APort);
+    lServer.RunAndWait(APort);
     LogI('Termination signal received, shutting down.');
-    LServer := nil;
+    lServer := nil;
   finally
-    LEngine.Free;
+    lEngine.Free;
   end;
   LogI('Server stopped. Bye.');
 end;
 
 begin
-  // ReportMemoryLeaksOnShutdown := True;
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
 
@@ -92,6 +90,9 @@ begin
     RunServer(dotEnv.Env('dmvc.server.port', 8123));
   except
     on E: Exception do
+    begin
       LogF(E.ClassName + ': ' + E.Message);
+      ExitCode := 1;
+    end;
   end;
 end.

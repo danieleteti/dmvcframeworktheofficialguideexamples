@@ -26,6 +26,7 @@ uses
   MVCFramework.Container,
   Controllers.HomeU in 'Controllers.HomeU.pas',
   DemoController in 'DemoController.pas',
+  Controllers.PatrolsU in 'Controllers.PatrolsU.pas',
   EntitiesU in 'EntitiesU.pas',
   BootConfigU in 'BootConfigU.pas',
   EngineConfigU in 'EngineConfigU.pas';
@@ -68,7 +69,11 @@ end;
 begin
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger; must run before any LogI call
+  Boot;
+
+  TMVCSqids.SQIDS_ALPHABET := dotEnv.Env('dmvc.sqids.alphabet',
+    'kX9vQm2TcRw7ZpLb4NfYs8GhJd3KtUe6WaVq5MyBnC1rEzHxPo0iDlSgjFuAIO');
+  TMVCSqids.SQIDS_MIN_LENGTH := dotEnv.Env('dmvc.sqids.min_length', 6);
 
   LogI('** DMVCFramework Server ** build ' +
     DMVCFRAMEWORK_VERSION);

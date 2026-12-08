@@ -10,9 +10,6 @@
 
 unit BootConfigU;
 
-// Startup configuration: dotEnv + LoggerPro. Call Boot once, before any
-// LogI/LogW/LogE call.
-
 interface
 
 procedure Boot;

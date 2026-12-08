@@ -1,8 +1,3 @@
-{{# Add-todo form. On success the action returns the refreshed list and
-   swaps it into #todo-list-wrapper. On a validation error the action
-   retargets the swap to #todo-form-wrapper and returns THIS fragment
-   again, now carrying title_value and title_error so the field shows
-   the message inline. #}}
 <form hx-post="/web/todos"
       hx-target="#todo-list-wrapper"
       hx-swap="innerHTML"

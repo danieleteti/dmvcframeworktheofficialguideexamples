@@ -1,11 +1,7 @@
-{{# Infinite-scroll sentinel. When it scrolls into view the revealed
-   trigger fires, fetches the next page, and replaces itself (outerHTML)
-   with the next rows plus a fresh sentinel. Emitted only while has_more
-   is True, so the chain stops on the last page. #}}
 {{if has_more}}
 <li class="list-group-item text-center text-secondary"
     id="todo-sentinel"
-    hx-get="/web/todos?filter={{:filter}}&page={{:next_page}}"
+    hx-get="/web/todos?filter={{:filter}}&q={{:q|urlencode}}&page={{:next_page}}"
     hx-trigger="revealed"
     hx-target="#todo-sentinel"
     hx-swap="outerHTML">

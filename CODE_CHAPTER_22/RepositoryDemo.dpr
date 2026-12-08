@@ -77,17 +77,14 @@ begin
 end;
 
 begin
-  // ReportMemoryLeaksOnShutdown := True;
   IsMultiThread := True;
 
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
 
   try
-    // SQLite: register the connection def, then create+seed the
-    // database file on first run.
     CreateSQLiteConnectionDef;
     EnsureDatabase;
 

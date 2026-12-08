@@ -24,29 +24,18 @@ uses
   Controllers.LibraryU,
   BootConfigU,
   MVCFramework.Commons,
-  MVCFramework.Middleware.CORS,
-  MVCFramework.Middleware.Compression,
-  MVCFramework.Middleware.ActiveRecord,
+  MVCFramework.Filters,
+  MVCFramework.Filters.ActiveRecord,
   System.SysUtils;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // Controllers
   AEngine.AddController(THomeController);
   AEngine.AddController(TLibraryController);
-  // Controllers - END
 
-  // Middleware
-  // The ActiveRecord middleware leases a pooled connection (registered in
-  // BootConfigU) as the default ActiveRecord connection for the duration
-  // of each request, and releases it afterwards. The empty file name
-  // tells the middleware NOT to look for an FDConnectionDefs.ini, because
-  // the definition was created programmatically.
-  AEngine.AddMiddleware(
-    TMVCActiveRecordMiddleware.Create(CON_DEF_NAME, ''));
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  AEngine.AddMiddleware(TMVCCORSMiddleware.Create);
-  // Middleware - END
+  AEngine.Use(CORSHTTPFilter());
+  AEngine.Use(CompressionHTTPFilter());
+  AEngine.Use(ActiveRecordHTTPFilter(CON_DEF_NAME, ''));
 end;
 
 end.

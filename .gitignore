@@ -1,16 +1,29 @@
-bin/
+# Build output. bin/ itself is NOT ignored: the examples keep the files they
+# need at run time there (.env, templates, www, .mcp.json).
 Win32/
 Win64/
 __history/
 __recovery/
 *.exe
 *.dll
+*.bpl
 *.dcu
+*.dcp
 *.rsm
+*.map
+*.drc
 *.local
 *.identcache
 *.stat
 *.~*
+*.db
+*.pem
 logs/
 build_logs/
 *.log
+
+# Real .env files with tokens: these folders ship a .env.example to copy.
+CODE_CHAPTER_30/bin/.env
+CODE_CHAPTER_30/RestWithMCP/bin/.env
+CODE_CHAPTER_31/bin/.env
+CODE_CHAPTER_32/bin/.env

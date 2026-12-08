@@ -18,7 +18,6 @@ uses
   System.Generics.Collections;
 
 type
-  // A single skill, used as an owned child object.
   [MVCNameCase(ncCamelCase)]
   TSkill = class
   private
@@ -29,9 +28,6 @@ type
     property Level: Integer read fLevel write fLevel;
   end;
 
-  // An agent owning one TSkill and a list of TSkill. The MVCOwned
-  // attribute tells the serializer the children belong to the agent,
-  // so they are serialized inline and freed with the parent.
   [MVCNameCase(ncCamelCase)]
   TAgent = class
   private
@@ -52,9 +48,6 @@ type
     property OtherSkills: TObjectList<TSkill> read fOtherSkills;
   end;
 
-  // Demonstrates the TGUID breaking change. The default format is
-  // dashes-only (RFC 4122); LegacyId is pinned to the braced form
-  // with [MVCGuidSerialization(gstBraces)].
   [MVCNameCase(ncCamelCase)]
   TGadget = class
   private
@@ -68,10 +61,6 @@ type
     property Name: String read fName write fName;
   end;
 
-  // Demonstrates the zero-TDateTime breaking change. ActivatedOn is a
-  // plain TDateTime: when left at 0 it serializes as the 1899-12-30
-  // epoch. RetiredOn is a NullableTDateTime: when not set it serializes
-  // as JSON null.
   [MVCNameCase(ncCamelCase)]
   TMission = class
   private
@@ -87,8 +76,6 @@ type
       write fPrecisionFactor;
   end;
 
-  // Demonstrates MVCSerializeNulls. CallSign is a NullableString left
-  // empty on purpose; Sidekick is a nil object reference.
   [MVCNameCase(ncCamelCase)]
   THero = class
   private
@@ -103,9 +90,19 @@ type
     property Sidekick: THero read fSidekick write fSidekick;
   end;
 
-implementation
+  [MVCNameCase(ncCamelCase)]
+  TTelemetry = class
+  private
+    fAltitude: NullableInt32;
+    fTicks: Int64;
+    fHeading: UInt16;
+  public
+    property Altitude: NullableInt32 read fAltitude write fAltitude;
+    property Ticks: Int64 read fTicks write fTicks;
+    property Heading: UInt16 read fHeading write fHeading;
+  end;
 
-{ TAgent }
+implementation
 
 constructor TAgent.Create;
 begin
@@ -120,8 +117,6 @@ begin
   fPrimarySkill.Free;
   inherited;
 end;
-
-{ THero }
 
 destructor THero.Destroy;
 begin

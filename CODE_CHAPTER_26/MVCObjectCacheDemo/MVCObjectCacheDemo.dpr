@@ -12,19 +12,15 @@ uses
   MVCFramework.Cache;
 
 const
-  // Time-to-live for our cached entries.
   TTL_SECONDS = 2;
 
 function FetchExchangeRate(const Pair: string): Double;
 begin
-  // Pretend this is a slow remote call.
   Writeln('  [backend] computing rate for ', Pair);
   Sleep(100);
   Result := 1.0825;
 end;
 
-// Look the value up in the cache. If it is missing OR older than
-// the TTL, recompute it and store it again with a fresh timestamp.
 function GetRateCached(const Cache: TMVCCache; const Pair: string): Double;
 var
   lItem: TMVCCacheItem;

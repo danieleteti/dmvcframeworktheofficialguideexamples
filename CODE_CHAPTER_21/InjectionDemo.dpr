@@ -68,17 +68,14 @@ begin
 end;
 
 begin
-  // ReportMemoryLeaksOnShutdown := True;
   IsMultiThread := True;
 
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
 
   try
-    // DI: register the services, then seal the container with
-    // Build. Both steps run before the server starts.
     RegisterServices(DefaultMVCServiceContainer);
     DefaultMVCServiceContainer.Build;
 

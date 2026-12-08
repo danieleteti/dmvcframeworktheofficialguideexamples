@@ -1,101 +1,116 @@
-# DelphiMVCFramework - The Official Guide: example projects
+# DMVCFramework - The Official Guide, Second Edition: the examples
 
-The companion code for **DelphiMVCFramework - The Official Guide, Second
-Edition**, by Daniele Teti. One folder per chapter. The book explains what
-these projects do and why they are built this way; this repository is the code
-itself, ready to compile.
+This repository holds every example project of the book
+**"DMVCFramework - The Official Guide, Second Edition"** by Daniele Teti.
+Each `CODE_CHAPTER_NN` folder belongs to the chapter with the same number, and
+every project in it was compiled and run against **DelphiMVCFramework
+3.5.0-silicon** while the chapter was written: the listings and the captured
+outputs in the book come from these projects.
 
-> **Looking for the first edition?** Its examples are frozen at the
-> [`first-edition`](../../tree/first-edition) tag. They are not maintained and
-> several of them no longer compile against DMVCFramework 3.5.0.
+The repository holds the code only. What each project does, why it is built
+that way and how to exercise it are explained in the book.
 
 ## Requirements
 
-- Delphi 10.2 Tokyo or later. Everything here is built and verified on
-  Delphi 13 Florence, Win32.
-- [DelphiMVCFramework](https://github.com/danieleteti/delphimvcframework)
-  3.5.0-silicon or later.
-- PostgreSQL, for the chapters that use the Municipal Library database.
-
-Some chapters need extra libraries:
-
-| Needed for | What |
-|---|---|
-| HTTPS (ch. 23) and asymmetric JWT (ch. 12) | TaurusTLS, plus the OpenSSL 3 runtime (`libcrypto-3.dll`, `libssl-3.dll`) next to the executable |
-| OpenID Connect (ch. 13) | an OpenID provider; the project is verified against Keycloak |
+- Delphi 10.2 Tokyo or later (the examples were built with Delphi 13 Florence,
+  Win32, Debug).
+- [DelphiMVCFramework 3.5.0-silicon](https://github.com/danieleteti/delphimvcframework/releases).
+- PostgreSQL 16 for the Municipal Library projects (chapters 8 to 11, 15, 26,
+  29 to 32; chapters 22 and 28 use SQLite and need nothing). Create the `municipal_library` database with
+  `CODE_CHAPTER_06/create_schema_postgresql.sql`, then load
+  `CODE_CHAPTER_06/seed_data.sql`. The examples connect as `postgres` /
+  `postgres` on `localhost`; change the connection in each project's `.env`.
+- [TaurusTLS](https://taurustls.org) (external library, source at
+  <https://github.com/TaurusTLS-Developers/TaurusTLS>) with the OpenSSL 3.x DLLs
+  (`libcrypto-3.dll`, `libssl-3.dll`), only for HTTPS and asymmetric JWT
+  (chapters 12, 13 and 23; the Chapter 27 client calls the Chapter 23 HTTPS
+  server). Put both DLLs next to the executable.
+- An OpenID provider for Chapter 13: the project is verified against Keycloak
+  26 on port 8180, realm `municipal`, client `library-app`.
+- [mcp-server-delphi](https://github.com/danieleteti/mcp-server-delphi) 0.11.4
+  or later, only for chapters 30 and 31.
+- [systemone-delphi](https://github.com/danieleteti/systemone-delphi) 0.9.0 or
+  later, only for Chapter 32.
+- UniDAC (Devart, commercial), only for the optional
+  `Ch11ActiveRecordDepthUniDAC` project of Chapter 11. Everything else uses
+  FireDAC.
 
 ## Building
 
-Add the framework to the library path, or pass it to msbuild:
+Open a project in the IDE with DelphiMVCFramework installed, or build all of
+them from a command prompt:
 
 ```
-msbuild <Project>.dproj /t:Build /p:Config=Debug /p:Platform=Win32 ^
-  /p:DMVC="C:\DEV\dmvcframework\sources;C:\DEV\dmvcframework\lib\loggerpro;C:\DEV\dmvcframework\lib\dmustache;C:\DEV\dmvcframework\lib\swagdoc"
+build_examples.bat
 ```
 
-`loggerpro`, `dmustache` and `swagdoc` are vendored inside the framework, so
-there is nothing extra to fetch for them. Append
-`C:\DLib\indy_extras\TaurusTLS\Source` to that list for the TLS chapters. `build_examples.bat` builds everything at once.
+The script loads the Delphi environment, then builds every project with the
+DelphiMVCFramework sources on the search path. Set these variables first if
+your folders differ from the defaults:
 
-## Database
+| Variable | Default | Used for |
+|----------|---------|----------|
+| `DMVC_HOME` | `C:\DEV\dmvcframework` | the framework sources |
+| `TAURUSTLS_HOME` | `C:\DLib\TaurusTLS` | HTTPS projects |
+| `MCP_SERVER_DELPHI` | `C:\DEV\mcp-server-delphi` | chapters 30 and 31 |
+| `SYSTEMONE_DELPHI` | `C:\DEV\systemone-delphi` | Chapter 32 |
 
-Chapters 6 onwards share one PostgreSQL database, `municipal_library`.
+Build logs go to `build_logs\`.
 
-```
-createdb municipal_library
-psql -d municipal_library -f CODE_CHAPTER_06/create_schema_postgresql.sql
-psql -d municipal_library -f CODE_CHAPTER_06/seed_data.sql
-```
+## Running
 
-Connection settings come from dotEnv and default to `localhost`, user
-`postgres`. Override them with a `.env` file **next to the executable**, not
-next to the project file: the bootstrap resolves it from the application path.
+Every server is a console application that runs from its `bin` folder, where
+it finds its `.env`, templates and static files. Each chapter listens on its
+own port, so several can run at once:
 
-## Ports
+| Chapter | Title | Port(s) |
+|---------|-------|---------|
+| 1 | Getting Started with DelphiMVCFramework | 8080 |
+| 2 | Controllers and Routing | 8082 |
+| 3 | Functional Actions | 8083 |
+| 4 | Renders | 8084 |
+| 5 | Validation | 8085 |
+| 6 | Municipal Library: The Database | (SQL scripts) |
+| 8 | Municipal Library: Creating APIs using Datasets | 8088 |
+| 9 | Municipal Library: MVCActiveRecord Introduction | 8089 |
+| 10 | Municipal Library: Complete APIs with MVCActiveRecord | 8090 |
+| 11 | ActiveRecord in Depth | 8091 |
+| 12 | Authentication & Authorization | 8101 |
+| 13 | OpenID Connect | 8112 (Keycloak on 8180) |
+| 14 | Filters and Middleware | 8102 |
+| 15 | Municipal Library: Authentication & Authorization Implementation | 8103 |
+| 16 | JSON-RPC | 8104 |
+| 17 | Swagger / OpenAPI Documentation | 8105 |
+| 18 | Server-Side Views with TemplatePro | 8916 |
+| 19 | Building Modern Web Apps with HTMX | 8917 |
+| 20 | WebSocket Support | 8918-8921 |
+| 21 | Dependency Injection | 8019 |
+| 22 | Repository Pattern | 8020 |
+| 23 | Server Engines & HTTPS | 8021, 8024, 8025, 8443 |
+| 24 | Logging and Monitoring | 8122 |
+| 25 | Deployment Scenarios | 8123 |
+| 26 | Hidden Gems | (console demos) |
+| 27 | RESTful Client | 8125 |
+| 28 | Tips and Tricks | 8126, 8127 |
+| 29 | Minimal Web API | 8027 |
+| 30 | MCP Servers | 9311, 9312 |
+| 31 | AI Agents, Inside and Outside Your Application | 9321, 9322 |
+| 32 | Decisions in Milliseconds: System One Models | 9331 |
 
-Each server listens on its own port so several can run at once. Override with
-`dmvc.server.port` in `.env`.
+Chapters 0 and 7 have no project of their own.
 
-| Folder | Project | Port |
-|---|---|---|
-| CODE_CHAPTER_01 | GettingStarted | 8080 |
-| CODE_CHAPTER_02 | Ch02RoutingDemo | 8082 |
-| CODE_CHAPTER_03 | Ch03FunctionalActionsDemo | 8083 |
-| CODE_CHAPTER_04 | Ch04RenderDemo | 8084 |
-| CODE_CHAPTER_05 | Ch05ValidationDemo | 8085 |
-| CODE_CHAPTER_06 | schema and seed only | |
-| CODE_CHAPTER_08 | Ch08DatasetsDemo | 8088 |
-| CODE_CHAPTER_09 | Ch09ActiveRecordDemo | 8089 |
-| CODE_CHAPTER_10 | Ch10LibraryAPI | 8090 |
-| CODE_CHAPTER_11 | Ch11ActiveRecordDepth | 8091 |
-| CODE_CHAPTER_12 | Ch12AuthDemo | 8101 |
-| CODE_CHAPTER_13 | Ch13OIDCDemo | 8112 |
-| CODE_CHAPTER_14 | Ch14MiddlewareDemo | 8102 |
-| CODE_CHAPTER_15 | Ch15LibraryAuth | 8103 |
-| CODE_CHAPTER_16 | Ch16JsonRpcClient | 8104 |
-| CODE_CHAPTER_17 | Ch17SwaggerDemo | 8105 |
-| CODE_CHAPTER_18 | TemplateProSite | 8916 |
-| CODE_CHAPTER_19 | HtmxTodo | 8917 |
-| CODE_CHAPTER_20 | WebSocket server and client | 8918 |
-| CODE_CHAPTER_21 | InjectionDemo | 8019 |
-| CODE_CHAPTER_22 | RepositoryDemo | 8020 |
-| CODE_CHAPTER_23 | one project per server engine | |
-| CODE_CHAPTER_24 | LoggingDemo | 8122 |
-| CODE_CHAPTER_25 | DeployDemo | 8123 |
-| CODE_CHAPTER_26 | Hidden Gems samples | |
-| CODE_CHAPTER_27 | RESTful client demo and tests | |
-| CODE_CHAPTER_28 | Tips and Tricks samples | |
-| CODE_CHAPTER_29 | Ch29MinimalAPI | 8027 |
+Some projects need a secret that is not in the repository. Chapters 30, 31 and
+32 ship `bin/.env.example`: copy it to `bin/.env` next to the executable and
+fill in the empty tokens. The language model of Chapter 31 is read from the
+environment (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`), the decision model of
+Chapter 32 likewise (`SYSTEMONE_BASE_URL`, `SYSTEMONE_MODEL`,
+`SYSTEMONE_API_KEY`).
 
-Chapter 7 has no project of its own: it designs the API that chapters 8 and 10
-implement.
+## Feedback
 
-## Licence
+Found a problem in an example? Open an issue in this repository, naming the
+chapter and the project.
 
-Apache-2.0. See [LICENSE](LICENSE). Use this code in your own projects freely.
+## License
 
-## The book
-
-*DelphiMVCFramework - The Official Guide, Second Edition*, by Daniele Teti.
-The framework itself lives at
-https://github.com/danieleteti/delphimvcframework.
+Apache License 2.0, see `LICENSE`.

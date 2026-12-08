@@ -10,17 +10,11 @@
 
 unit BootConfigU;
 
-// Startup configuration: dotEnv, LoggerPro, DMVC profiler and the FireDAC
-// PostgreSQL connection definition used by MVCActiveRecord.
-// Call Boot once, before any LogI/LogW/LogE call.
-
 interface
 
 procedure Boot;
 
 const
-  // The FireDAC connection-definition name the ActiveRecord middleware
-  // hands out to every request.
   CON_DEF_NAME = 'municipal_library';
 
 implementation
@@ -37,8 +31,6 @@ uses
   MVCFramework.DotEnv,
   MVCFramework.Commons,
   MVCFramework.Logger;
-
-{ --- private ---------------------------------------------------------------- }
 
 procedure ConfigDotEnv;
 begin
@@ -76,7 +68,7 @@ end;
 
 procedure ConfigProfiler;
 begin
-{$IF CompilerVersion >= 34} //SYDNEY+
+{$IF CompilerVersion >= 34}
   if dotEnv.Env('dmvc.profiler.enabled', False) then
   begin
     Profiler.ProfileLogger := Log;
@@ -92,9 +84,6 @@ procedure ConfigDatabase;
 var
   lParams: TStringList;
 begin
-  // Register a private FireDAC connection definition for PostgreSQL. The
-  // ActiveRecord middleware (see EngineConfigU) leases a pooled physical
-  // connection per request under this name.
   lParams := TStringList.Create;
   try
     lParams.Add('DriverID=PG');
@@ -104,7 +93,6 @@ begin
       dotEnv.Env('db.database', 'municipal_library'));
     lParams.Add('User_Name=' + dotEnv.Env('db.username', 'postgres'));
     lParams.Add('Password=' + dotEnv.Env('db.password', 'postgres'));
-    // PostgreSQL/FireDAC GUID byte order (see RSP-19755).
     lParams.Add('GUIDEndian=Big');
     lParams.Add('Pooled=True');
     lParams.Add('POOL_MaximumItems=50');
@@ -118,12 +106,6 @@ procedure MigrateSchema;
 var
   lConn: TFDConnection;
 begin
-  // The base Municipal Library schema (Chapter 6) defines books as
-  // (id, author_id, title, pub_year). This chapter extends that table
-  // to enable optimistic locking and auditing. The ALTERs below are
-  // idempotent (ADD COLUMN IF NOT EXISTS), so running them at every
-  // startup is safe and the project is self-provisioning: point it at
-  // a clean municipal_library and it adds exactly what it needs.
   lConn := TFDConnection.Create(nil);
   try
     lConn.ConnectionDefName := CON_DEF_NAME;
@@ -138,8 +120,6 @@ begin
       'ALTER TABLE books ADD COLUMN IF NOT EXISTS ' +
       'title_upper varchar(100) ' +
       'GENERATED ALWAYS AS (upper(title)) STORED');
-    // Subject tags. The identity of a row is the pair (book_id, tag):
-    // a natural, composite primary key, with no surrogate id to add.
     lConn.ExecSQL(
       'CREATE TABLE IF NOT EXISTS book_tags (' +
       '  book_id integer NOT NULL REFERENCES books(id) ' +
@@ -161,8 +141,6 @@ begin
     lConn.Free;
   end;
 end;
-
-{ --- public ----------------------------------------------------------------- }
 
 procedure Boot;
 begin

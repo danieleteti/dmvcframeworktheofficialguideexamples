@@ -20,54 +20,56 @@ procedure ConfigureEngine(AEngine: TMVCEngine);
 implementation
 
 uses
-  Controllers.HomeU,
-  Controllers.PeopleU,
-  AuthenticationU,
-  MVCFramework.JWT,
-  MVCFramework.Middleware.JWT,
+  Controllers.BooksU,
+  System.SysUtils,
   System.IOUtils,
+  Controllers.HomeU,
+  AuthenticationU,
   System.DateUtils,
+  MVCFramework.JWT,
+  MVCFramework.Filters.Authentication,
+  MVCFramework.Swagger.Commons,
+  MVCFramework.Filters.Swagger,
+  MVCFramework.Filters,
   MVCFramework.Commons,
-  MVCFramework.Logger,
-  MVCFramework.Middleware.CORS,
-  MVCFramework.Middleware.Compression,
-  System.SysUtils;
+  MVCFramework.Logger;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 var
-  LJWTClaimsSetup: TJWTClaimsSetup;
+  lJWTOptions: TMVCJWTAuthenticationOptions;
+  lSwaggerInfo: TMVCSwaggerInfo;
+  lSwaggerUIOptions: TMVCStaticFilesOptions;
 begin
-
-  // Controllers
   AEngine.AddController(THomeController);
-  AEngine.AddController(TPeopleController);
-  // Controllers - END
+  AEngine.AddController(TBooksController);
 
-  LJWTClaimsSetup := procedure(const JWT: TJWT)
+  AEngine.Use(CORSHTTPFilter('*'));
+  AEngine.Use(CompressionHTTPFilter(1024));
+  if dotEnv.Env('dmvc.openapi.enabled', False) then
+  begin
+    lSwaggerInfo.Title := 'GettingStarted';
+    lSwaggerInfo.Version := 'v1';
+    lSwaggerInfo.Description := 'GettingStarted API';
+    AEngine.Use(SwaggerHTTPFilter(AEngine, lSwaggerInfo, '/openapi.json',
+      JWT_DEFAULT_DESCRIPTION, [sauBearer], '', '', '', [psHTTP], ssvOpenAPI3));
+    lSwaggerUIOptions := TMVCStaticFilesOptions.Default;
+    lSwaggerUIOptions.Prefix := '/swagger';
+    lSwaggerUIOptions.RootFolder := TPath.Combine(TPath.Combine(AppPath, 'www'), 'swagger');
+    AEngine.Use(StaticFilesHTTPFilter(lSwaggerUIOptions));
+  end;
+
+  lJWTOptions := TMVCJWTAuthenticationOptions.Default;
+  lJWTOptions.Handler := TAuthentication.Create;
+  lJWTOptions.ClaimsSetup := procedure(const JWT: TJWT)
     begin
       JWT.Claims.Issuer := dotEnv.Env('JWT_ISSUER', 'GettingStarted');
       JWT.Claims.ExpirationTime := Now + OneHour;
       JWT.Claims.NotBefore := Now - OneMinute * 5;
       JWT.Claims.IssuedAt := Now;
-      // JWT.CustomClaims['app'] := 'GettingStarted';
     end;
-
-  // Middleware
-  // JWT Bearer auth (Authorization header, for API clients)
-  AEngine.AddMiddleware(
-    UseJWTMiddleware(
-      TAuthentication.Create,
-      LJWTClaimsSetup,
-      dotEnv.Env('JWT_SECRET', 'change-this-secret-in-production-use-strong-key'),
-      '/login',   // Login URL (POST username & password here)
-      [TJWTCheckableClaim.ExpirationTime, TJWTCheckableClaim.NotBefore, TJWTCheckableClaim.IssuedAt],
-      300  // Leeway seconds (5 minutes)
-    )
-  );
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  AEngine.AddMiddleware(TMVCCORSMiddleware.Create);
-  // Middleware - END
-
+  lJWTOptions.Secret := dotEnv.Env('JWT_SECRET');
+  lJWTOptions.ClaimsToCheck := [TJWTCheckableClaim.ExpirationTime, TJWTCheckableClaim.NotBefore, TJWTCheckableClaim.IssuedAt];
+  AEngine.Use(JWTAuthenticationBundle(lJWTOptions));
 end;
 
 end.

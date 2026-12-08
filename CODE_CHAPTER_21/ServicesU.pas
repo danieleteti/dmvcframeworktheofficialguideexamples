@@ -18,8 +18,6 @@ uses
   System.Generics.Collections;
 
 type
-  // A plain business service. It hands back a list of customers.
-  // Registered as Transient: a fresh instance per resolution.
   ICustomerService = interface
     ['{6A0E6D3E-7C3B-4D2E-9A8C-1F5E2B7D9C40}']
     function GetAll: TObjectList<TCustomer>;
@@ -32,8 +30,6 @@ type
     function GetByID(const ID: Integer): TCustomer;
   end;
 
-  // A service whose value must stay stable for the whole process.
-  // Registered as Singleton: one instance shared by every request.
   IClockService = interface
     ['{3B1C9E5A-4D8F-41A2-8E6B-7C2A0F9D1E33}']
     function StartedAt: TDateTime;
@@ -49,8 +45,6 @@ type
     function Uptime: String;
   end;
 
-  // A service that needs construction logic (a configured prefix).
-  // Registered with a factory delegate.
   IGreetingService = interface
     ['{0F7A2C1D-5E63-4B98-A1D4-9C8E3F2B6A77}']
     function Greet(const AName: String): String;
@@ -64,7 +58,7 @@ type
     function Greet(const AName: String): String;
   end;
 
-procedure RegisterServices(Container: IMVCServiceContainer);
+procedure RegisterServices(AContainer: IMVCServiceContainer);
 
 implementation
 
@@ -73,21 +67,15 @@ uses
   System.DateUtils,
   MVCFramework.Commons;
 
-procedure RegisterServices(Container: IMVCServiceContainer);
+procedure RegisterServices(AContainer: IMVCServiceContainer);
 begin
-  // Transient: a brand-new TCustomerService for each resolution.
-  Container.RegisterType(TCustomerService, ICustomerService,
+  AContainer.RegisterType(TCustomerService, ICustomerService,
     TRegistrationType.Transient);
 
-  // Singleton: a single TClockService for the whole process, so
-  // StartedAt is identical across every request.
-  Container.RegisterType(TClockService, IClockService,
+  AContainer.RegisterType(TClockService, IClockService,
     TRegistrationType.Singleton);
 
-  // Factory registration: the container does not new the class
-  // itself, it calls our delegate, which can read configuration
-  // and pass constructor arguments.
-  Container.RegisterType(
+  AContainer.RegisterType(
     function: TInterfacedObject
     begin
       Result := TGreetingService.Create(
@@ -95,9 +83,8 @@ begin
     end,
     IGreetingService,
     TRegistrationType.Singleton);
-end;
 
-{ TCustomerService }
+end;
 
 function TCustomerService.GetAll: TObjectList<TCustomer>;
 begin
@@ -125,8 +112,6 @@ begin
   end;
 end;
 
-{ TClockService }
-
 constructor TClockService.Create;
 begin
   inherited Create;
@@ -143,8 +128,6 @@ begin
   Result := Format('%d seconds',
     [SecondsBetween(Now, fStartedAt)]);
 end;
-
-{ TGreetingService }
 
 constructor TGreetingService.Create(const APrefix: String);
 begin

@@ -22,18 +22,13 @@ implementation
 uses
   System.IOUtils,
   MVCFramework.Commons,
-  MVCFramework.Middleware.StaticFiles;
+  MVCFramework.Filters;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // No controllers here: this HTTP engine only serves the static
-  // HTML/JS chat client. The real-time channel is the WebSocket
-  // server, which listens on its own port.
-  AEngine.AddMiddleware(
-    TMVCStaticFilesMiddleware.Create(
-      '/',                                  // serve from the root URL
-      TPath.Combine(AppPath, 'www'),        // document root
-      'index.html'));                       // default document
+  AEngine.Use(FileServerBundle(
+    '/',
+    TPath.Combine(AppPath, 'www')));
 end;
 
 end.

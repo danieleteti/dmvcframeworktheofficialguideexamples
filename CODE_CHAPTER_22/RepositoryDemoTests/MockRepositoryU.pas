@@ -10,10 +10,6 @@
 
 unit MockRepositoryU;
 
-// An in-memory IMVCRepository<TProduct> for unit tests. No
-// database, no connection: the controller cannot tell the
-// difference, because it only ever sees the interface.
-
 interface
 
 uses
@@ -34,7 +30,6 @@ type
     constructor Create;
     destructor Destroy; override;
 
-    // The handful of methods the controller actually calls.
     function GetAll: TObjectList<TProduct>;
     function GetByPK(const aValue: Int64;
       const RaiseExceptionIfNotFound: Boolean = True): TProduct;
@@ -45,16 +40,12 @@ type
     procedure Delete(const aEntity: TProduct;
       const RaiseExceptionIfNotFound: Boolean = True);
 
-    // The rest of the interface. A mock only needs to implement
-    // what the test exercises; everything else stays a stub.
     function GetByPK(const aValue: string;
       const RaiseExceptionIfNotFound: Boolean = True): TProduct;
       overload;
     function GetByPK(const aValue: TGuid;
       const RaiseExceptionIfNotFound: Boolean = True): TProduct;
       overload;
-    // Composite primary keys: TProduct has a single key column, so the
-    // mock routes the one-element case to GetByPK and refuses the rest.
     function GetByPKs(const aValues: array of const;
       const RaiseExceptionIfNotFound: Boolean = True): TProduct;
     procedure Store(const aEntity: TProduct);
@@ -109,8 +100,6 @@ type
   end;
 
 implementation
-
-{ TMockProductRepository }
 
 constructor TMockProductRepository.Create;
 begin
@@ -193,8 +182,6 @@ begin
   if RaiseExceptionIfNotFound then
     raise Exception.Create('Product not found');
 end;
-
-{ --- stubs: not exercised by the tests in this chapter -------------- }
 
 function TMockProductRepository.GetByPK(const aValue: string;
   const RaiseExceptionIfNotFound: Boolean): TProduct;

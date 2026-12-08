@@ -18,32 +18,35 @@ uses
   MVCFramework.Serializer.Commons;
 
 type
-  // Every action here is protected: the auth handler's OnRequest marks
-  // TSecureController as requiring a valid identity.
   [MVCPath('/api/secure')]
   TSecureController = class(TMVCController)
   public
-    // Any authenticated user. Echoes back who the caller is.
     [MVCPath('/profile')]
     [MVCHTTPMethod([httpGET])]
     function GetProfile: TMVCStringDictionary;
 
-    // Only callers carrying the 'admin' role (enforced in
-    // OnAuthorization) reach this action.
     [MVCPath('/admin')]
     [MVCHTTPMethod([httpGET])]
     function GetAdminArea: TMVCStringDictionary;
+
+    [MVCPath('/csrf-token')]
+    [MVCHTTPMethod([httpGET])]
+    function GetCSRFToken: TMVCStringDictionary;
+
+    [MVCPath('/notes')]
+    [MVCHTTPMethod([httpPOST])]
+    function CreateNote: IMVCResponse;
   end;
 
 implementation
 
 uses
-  System.SysUtils;
+  System.SysUtils,
+  MVCFramework.Filters,
+  AuthenticationU;
 
 function TSecureController.GetProfile: TMVCStringDictionary;
 begin
-  // Context.LoggedUser is populated from the validated token. The
-  // returned dictionary is serialized and freed automatically.
   Result := StrDict(
     ['message', 'user', 'roles'],
     ['This is your profile',
@@ -57,6 +60,18 @@ begin
     ['message', 'user'],
     ['Welcome to the admin area',
      Context.LoggedUser.UserName]);
+end;
+
+function TSecureController.GetCSRFToken: TMVCStringDictionary;
+begin
+  Result := StrDict(['csrf_token'],
+    [CSRFToken(CSRFSecret, CSRFSessionId(Context))]);
+end;
+
+function TSecureController.CreateNote: IMVCResponse;
+begin
+  Result := CreatedResponse('', 'Note saved for ' +
+    Context.LoggedUser.UserName);
 end;
 
 end.

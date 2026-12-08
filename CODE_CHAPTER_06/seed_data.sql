@@ -1,21 +1,6 @@
--- =====================================================================
--- Municipal Library, sample data (PostgreSQL)
--- DMVCFramework, The Official Guide, 2nd Edition, Chapter 6
---
--- Run create_schema_postgresql.sql first, then this script.
--- This is the hand-readable form of the canonical data shipped as a
--- pg_dump in code/sql/municipal_library_postgresql.sql. Both load the
--- exact same rows: 8 authors, 12 books, 9 customers, 3 lendings,
--- 2 users.
--- =====================================================================
 
 SET client_encoding = 'UTF8';
 
--- ---------------------------------------------------------------------
--- Library staff (users). Passwords are PBKDF2 hashes; the plaintext
--- is irrelevant here, this table exists to demonstrate the FK from
--- lendings and is fully exercised in Chapter 12.
--- ---------------------------------------------------------------------
 INSERT INTO users
     (id, email, pwd, salt, iterations_count, last_login)
 VALUES
@@ -30,9 +15,6 @@ VALUES
      '{A4C07D11-F614-49A5-BB17-B76D83EAE49A}',
      100000, CURRENT_TIMESTAMP);
 
--- ---------------------------------------------------------------------
--- authors
--- ---------------------------------------------------------------------
 INSERT INTO authors (id, full_name, dob) VALUES
     (2, 'Charlotte Brontë',        '1816-04-21'),
     (3, 'Mark Twain',              '1835-11-30'),
@@ -43,9 +25,6 @@ INSERT INTO authors (id, full_name, dob) VALUES
     (8, 'Carlo Collodi',           '1826-11-24'),
     (9, 'Dante Alighieri',         '1321-09-14');
 
--- ---------------------------------------------------------------------
--- books, each attributed to one author
--- ---------------------------------------------------------------------
 INSERT INTO books (id, author_id, title, pub_year) VALUES
     (4,  8, 'The Adventures of Pinocchio',         1883),
     (5,  3, 'The Adventures of Tom Sawyer',        1875),
@@ -61,9 +40,6 @@ INSERT INTO books (id, author_id, title, pub_year) VALUES
     (14, 3, 'The Adventures of Huckleberry Finn',  1884),
     (15, 9, 'The Divine Comedy',                   1308);
 
--- ---------------------------------------------------------------------
--- customers (library members). note is a free-text staff field.
--- ---------------------------------------------------------------------
 INSERT INTO customers (id, first_name, last_name, dob, note) VALUES
     (1, 'Daniele',     'Teti',    '1979-11-04', NULL),
     (2, 'Peter',       'Parker',  '1969-10-01', NULL),
@@ -75,10 +51,6 @@ INSERT INTO customers (id, first_name, last_name, dob, note) VALUES
     (8, 'Dero',        'Embarca', '1990-01-05', NULL),
     (9, 'Prof. Essio', 'Nal',     '1989-07-02', NULL);
 
--- ---------------------------------------------------------------------
--- lendings: three open loans (lending_end is NULL while the book is
--- still out). Each records the staff user who opened it.
--- ---------------------------------------------------------------------
 INSERT INTO lendings
     (id, customer_id, book_id, lending_start, lending_end,
      lending_start_user_id, lending_end_user_id)
@@ -87,10 +59,6 @@ VALUES
     (2, 4, 11, '2020-03-12 00:00:00', NULL, 1, NULL),
     (3, 3, 10, '2020-01-10 00:00:00', NULL, 2, NULL);
 
--- ---------------------------------------------------------------------
--- Align the identity sequences with the highest id we inserted, so
--- the next plain INSERT does not collide with a seeded row.
--- ---------------------------------------------------------------------
 SELECT setval(pg_get_serial_sequence('authors', 'id'),
     (SELECT max(id) FROM authors));
 SELECT setval(pg_get_serial_sequence('books', 'id'),

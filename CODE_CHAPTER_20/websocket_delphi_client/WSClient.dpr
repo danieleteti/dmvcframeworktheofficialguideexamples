@@ -10,20 +10,14 @@
 
 program WSClient;
 
-// A native Delphi WebSocket CLIENT for the chat server in this chapter.
-// It is the same conversation the browser has, driven from Delphi code
-// through TMVCWebSocketClient. Start WebSocketChat first, then run this.
-
 {$APPTYPE CONSOLE}
 
 uses
   System.SysUtils,
-  MVCFramework.WebSocket,         // TMVCWebSocketCloseCode
-  MVCFramework.WebSocket.Client;  // TMVCWebSocketClient
+  MVCFramework.WebSocket,
+  MVCFramework.WebSocket.Client;
 
 type
-  // The client's events are method pointers (`of object`), so the handlers
-  // live on a small class rather than as anonymous functions.
   TChatClientHandler = class
   public
     procedure OnConnect(Sender: TMVCWebSocketClient);
@@ -41,8 +35,6 @@ end;
 procedure TChatClientHandler.OnText(Sender: TMVCWebSocketClient;
   const AMessage: string);
 begin
-  // Every broadcast the server fans out to the lobby arrives here, on the
-  // client's receive thread.
   Writeln('[server] ', AMessage);
 end;
 
@@ -64,10 +56,6 @@ var
   lHandler: TChatClientHandler;
 begin
   lHandler := TChatClientHandler.Create;
-  // Announce a name through the Sec-WebSocket-Protocol header, exactly as the
-  // browser client does. The chat server strips the "chat-" prefix and uses
-  // the rest as the username. Omit the second argument to connect anonymously
-  // (the server then falls back to naming the client by its IP).
   lClient := TMVCWebSocketClient.Create('ws://localhost:8920/', 'chat-Daniele');
   try
     lClient.OnConnect := lHandler.OnConnect;
@@ -75,13 +63,13 @@ begin
     lClient.OnDisconnect := lHandler.OnDisconnect;
     lClient.OnError := lHandler.OnError;
 
-    lClient.Connect;            // returns immediately; a receive thread runs
+    lClient.Connect;
     Sleep(500);
 
     lClient.SendText('Hello from a Delphi client');
     Sleep(400);
     lClient.SendText('WebSockets are full duplex');
-    Sleep(1500);               // let the broadcasts come back
+    Sleep(1500);
 
     lClient.Disconnect;
   finally

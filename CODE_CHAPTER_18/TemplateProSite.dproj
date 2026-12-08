@@ -61,6 +61,7 @@
             <MainSource>MainSource</MainSource>
         </DelphiCompile>
         <DCCReference Include="Controllers.WebU.pas"/>
+        <DCCReference Include="Controllers.DemoU.pas"/>
         <DCCReference Include="EntitiesU.pas"/>
         <DCCReference Include="ServicesU.pas"/>
         <DCCReference Include="TemplateProHelpersU.pas"/>

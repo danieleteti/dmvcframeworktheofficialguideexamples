@@ -12,7 +12,7 @@ program DeployService;
 
 uses
   Vcl.SvcMgr,
-  DeployServiceU in 'DeployServiceU.pas' {DeployService: TService},
+  DeployServiceU in 'DeployServiceU.pas'  ,
   Controllers.HomeU in 'Controllers.HomeU.pas',
   Controllers.HealthU in 'Controllers.HealthU.pas',
   Controllers.PeopleU in 'Controllers.PeopleU.pas',

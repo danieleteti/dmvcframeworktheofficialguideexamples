@@ -10,10 +10,6 @@
 
 unit ConnectionU;
 
-// Defines the FireDAC connection definition the ActiveRecord filter
-// will hand to every request under /api/v1. The definition is created
-// once, programmatically, so no external FDConnectionDefs.ini is needed.
-
 interface
 
 const
@@ -42,7 +38,6 @@ begin
     lParams.Add('Database=' + dotEnv.Env('db.database', 'municipal_library'));
     lParams.Add('User_Name=' + dotEnv.Env('db.username', 'postgres'));
     lParams.Add('Password=' + dotEnv.Env('db.password', 'postgres'));
-    // PostgreSQL stores GUIDs big-endian (RSP-19755)
     lParams.Add('GUIDEndian=Big');
     lParams.Add('Pooled=True');
     lParams.Add('POOL_MaximumItems=50');

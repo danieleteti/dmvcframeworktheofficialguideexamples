@@ -10,11 +10,6 @@
 
 unit ConnectionU;
 
-// Self-contained SQLite bootstrap for the foVersion demo. We create a
-// throwaway database file in the executable folder, build the customers
-// table (with an objversion column), and seed a single row so the
-// chapter's curl walkthrough always starts from a known state.
-
 interface
 
 uses
@@ -102,6 +97,10 @@ begin
       'INSERT INTO customers' +
       ' (code, description, rating, objversion)' +
       ' VALUES (''C001'', ''bit Time Professionals'', 5, 1)');
+    for var I := 2 to 25 do
+      lConn.ExecSQL(Format(
+        'INSERT INTO customers (code, description, rating, objversion)' +
+        ' VALUES (''C%.3d'', ''Customer %d'', %d, 1)', [I, I, I mod 5 + 1]));
   finally
     lConn.Free;
   end;

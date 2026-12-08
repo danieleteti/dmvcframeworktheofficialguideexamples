@@ -1,4 +1,3 @@
-<!-- HTML for static distribution bundle build -->
 <!DOCTYPE html>
 <html lang="en">
   <head>
@@ -37,11 +36,14 @@
     <script src="./swagger-ui-standalone-preset.js"> </script>
     <script>
     window.onload = function() {
-      // Begin Swagger UI call region
       const ui = SwaggerUIBundle({
-        url: "/swagger.json", /*served by TMVCSwaggerMiddleware*/
+        urls: [
+          { url: "/swagger.json", name: "Swagger 2.0" },
+          { url: "/openapi.json", name: "OpenAPI 3" },
+          { url: "/openapi31.json", name: "OpenAPI 3.1 (native)" }
+        ],
         dom_id: '#swagger-ui',
-		validatorUrl : null,
+        validatorUrl: null,
         deepLinking: true,
         presets: [
           SwaggerUIBundle.presets.apis,
@@ -52,7 +54,6 @@
         ],
         layout: "StandaloneLayout"
       })
-      // End Swagger UI call region
 
       window.ui = ui
     }

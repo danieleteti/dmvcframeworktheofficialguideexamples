@@ -15,7 +15,6 @@ var
 begin
   Writeln('=== Basic membership ===');
 
-  // 1000 bits, 3 hash functions.
   lFilter := TMVCBloomFilter.Create(1000, 3);
   try
     Write('Before adding, "peter@x.com" present? ');
@@ -81,7 +80,8 @@ begin
     Writeln('All 1000 inserted items reported present: ',
       BoolToStr(lAllFound, True));
     Writeln(Format('Estimated false positive rate: %.2f%%',
-      [lFilter.GetEstimatedFalsePositiveRate * 100]));
+      [lFilter.GetEstimatedFalsePositiveRate * 100],
+      TFormatSettings.Invariant));
   finally
     lFilter.Free;
   end;
@@ -106,7 +106,7 @@ begin
         Inc(lFalse);
 
     Writeln(Format('Target 5%%. Actual false positives: %d/500 (%.1f%%)',
-      [lFalse, lFalse / 500 * 100]));
+      [lFalse, lFalse / 500 * 100], TFormatSettings.Invariant));
   finally
     lFilter.Free;
   end;

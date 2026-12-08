@@ -10,11 +10,6 @@
 
 unit MetricsU;
 
-// A thread-safe source of fake server metrics. The WebSocket
-// server reads a fresh sample for every connected client on its
-// periodic tick, possibly from several threads at once, so the
-// state behind Sample is guarded by a critical section.
-
 interface
 
 uses
@@ -33,7 +28,6 @@ type
     constructor Create;
     destructor Destroy; override;
 
-    // Advance the counters a little and return a JSON snapshot.
     function Sample: string;
   end;
 
@@ -62,7 +56,6 @@ begin
   FLock.Enter;
   try
     Inc(FRequests, Random(25) + 1);
-    // Random walk kept inside a sensible range.
     FCpu := Max(2, Min(99, FCpu + Random(21) - 10));
     FMemory := Max(10, Min(95, FMemory + Random(11) - 5));
     LCpu := FCpu;

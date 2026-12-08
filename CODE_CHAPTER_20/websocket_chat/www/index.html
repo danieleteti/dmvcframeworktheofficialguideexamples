@@ -52,13 +52,11 @@
   </div>
 
   <script>
-    // Point the client at the WebSocket server port (8920),
-    // which is NOT the HTTP port that served this page (8918).
     const WS_URL = "ws://" + location.hostname + ":8920/";
 
     let ws = null;
     let myName = "";
-    let reconnectDelay = 1000;   // grows on repeated failures
+    let reconnectDelay = 1000;
     let manualClose = false;
 
     function log(text, cls) {
@@ -87,12 +85,10 @@
     }
 
     function connect() {
-      // The name travels in the Sec-WebSocket-Protocol header as
-      // "chat-<name>"; the server reads it back as the client id.
       ws = new WebSocket(WS_URL, ["chat-" + myName]);
 
       ws.onopen = function () {
-        reconnectDelay = 1000;     // reset backoff on success
+        reconnectDelay = 1000;
         log("Connected to the chat server.", "meta");
         setConnected(true);
       };
@@ -105,7 +101,6 @@
         setConnected(false);
         ws = null;
         if (manualClose) return;
-        // Auto-reconnect with a capped exponential backoff.
         log("Connection lost. Reconnecting in "
             + (reconnectDelay / 1000) + "s...", "meta");
         setTimeout(connect, reconnectDelay);

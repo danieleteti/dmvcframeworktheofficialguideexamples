@@ -10,9 +10,6 @@
 
 unit BootConfigU;
 
-// Startup configuration: dotEnv, LoggerPro, DMVC profiler, TemplatePro context.
-// Call Boot once, before any LogI/LogW/LogE call.
-
 interface
 
 procedure Boot;
@@ -31,21 +28,16 @@ uses
   MVCFramework.Commons,
   MVCFramework.Logger;
 
-{ --- private ---------------------------------------------------------------- }
-
 procedure ConfigDotEnv;
 begin
-  // .UseLogger intentionally omitted: the dotEnv fallback calls LogI, which would
-  // create a default logger before ConfigLogger installs the configured one.
   dotEnvConfigure(
     function: IMVCDotEnv
     begin
       Result := NewDotEnv
                  .UseStrategy(TMVCDotEnvPriority.FileThenEnv)
-                                     //if available, by default, loads default environment (.env)
-                 .UseProfile('test') //if available loads the test environment (.env.test)
-                 .UseProfile('prod') //if available loads the prod environment (.env.prod)
-                 .Build(AppPath);    //uses the executable folder to look for .env* files
+                 .UseProfile('test')
+                 .UseProfile('prod')
+                 .Build(AppPath);
     end);
 end;
 
@@ -68,13 +60,12 @@ begin
       .Done
     ;
 
-
   SetDefaultLogger(lBuilder.Build);
 end;
 
 procedure ConfigProfiler;
 begin
-{$IF CompilerVersion >= 34} //SYDNEY+
+{$IF CompilerVersion >= 34}
   if dotEnv.Env('dmvc.profiler.enabled', False) then
   begin
     Profiler.ProfileLogger := Log;
@@ -83,8 +74,6 @@ begin
   end;
 {$ENDIF}
 end;
-
-{ --- public ----------------------------------------------------------------- }
 
 procedure Boot;
 begin

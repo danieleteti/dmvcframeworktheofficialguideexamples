@@ -13,16 +13,13 @@ unit SampleUploadControllerU;
 interface
 
 uses
-  ReqMulti, // multipart/form-data parser; DMVC already links it, kept as documentation
+  ReqMulti,
   System.SysUtils,
   System.Classes,
   MVCFramework,
   MVCFramework.Commons;
 
 type
-  // Accepts a multipart/form-data upload and answers with a tiny JSON
-  // summary describing what arrived. The action stays a Functional Action:
-  // it returns an IMVCResponse that the framework serializes for me.
   [MVCPath('/api')]
   TSampleUploadController = class(TMVCController)
   public
@@ -35,8 +32,6 @@ implementation
 
 uses
   JsonDataObjects;
-
-{ TSampleUploadController }
 
 function TSampleUploadController.Upload: IMVCResponse;
 var

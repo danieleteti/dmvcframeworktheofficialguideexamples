@@ -14,21 +14,18 @@ interface
 
 uses
   MVCFramework.Serializer.Commons,
+  MVCFramework.Nullables,
   MVCFramework.Validation,
   MVCFramework.Validators;
 
 type
-  // The Todo entity. It is also the form DTO: it carries the same
-  // validators we met in Chapter 5, so the server can validate the
-  // text the user typed before storing it. Inheriting from
-  // TMVCValidatable lets the framework call OnValidate after the
-  // attribute-based validators have run.
   [MVCNameCase(ncSnakeCase)]
   TTodo = class(TMVCValidatable)
   private
     fID: Integer;
     fTitle: String;
     fDone: Boolean;
+    fDueDate: NullableTDate;
   public
     property ID: Integer read fID write fID;
 
@@ -39,9 +36,8 @@ type
 
     property Done: Boolean read fDone write fDone;
 
-    // Object-level rule: a title made only of digits is rejected.
-    // This needs the whole value, so it lives here rather than in a
-    // single property attribute.
+    property DueDate: NullableTDate read fDueDate write fDueDate;
+
     procedure OnValidate(
       const AErrors: PMVCValidationErrors); override;
   end;
@@ -50,8 +46,6 @@ implementation
 
 uses
   System.SysUtils, System.Character;
-
-{ TTodo }
 
 procedure TTodo.OnValidate(const AErrors: PMVCValidationErrors);
 var

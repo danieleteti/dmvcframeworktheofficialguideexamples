@@ -10,10 +10,6 @@
 
 unit ConnectionU;
 
-// Centralized FireDAC connection setup for the Municipal Library
-// (Chapter 6) PostgreSQL database. We register a private connection
-// definition once at startup and hand out per-request connections.
-
 interface
 
 uses
@@ -22,14 +18,8 @@ uses
 const
   CON_DEF_NAME = 'municipal_library';
 
-// Creates a brand-new, already-open connection bound to the shared
-// connection definition. The caller owns it and must Free it.
 function CreateLibraryConnection: TFDConnection;
 
-// Returns a query whose connection is owned by the query itself.
-// This is the pattern for functional actions that RETURN a dataset:
-// when DMVCFramework auto-frees the returned dataset, the underlying
-// connection is released with it, so nothing leaks.
 function NewLibraryQuery: TFDQuery;
 
 implementation
@@ -72,9 +62,6 @@ var
 
 function CreateLibraryConnection: TFDConnection;
 begin
-  // Register the connection definition lazily, on first use.
-  // Doing it here (not in "initialization") guarantees Boot has
-  // already configured dotEnv before we read any setting.
   if not gDefRegistered then
   begin
     RegisterConnectionDefinition;
@@ -96,9 +83,8 @@ var
 begin
   Result := TFDQuery.Create(nil);
   try
-    // The query owns the connection: freeing the query frees it.
     lConn := CreateLibraryConnection;
-    Result.InsertComponent(lConn); // reparent the connection
+    Result.InsertComponent(lConn);
     Result.Connection := lConn;
   except
     Result.Free;

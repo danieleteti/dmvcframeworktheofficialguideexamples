@@ -1,0 +1,23 @@
+{{import "../lib/forms_bootstrap5.tpro" as f}}
+{{include "../partials/header.html"}}
+
+  <div class="hero">
+    <h1>Edit todo</h1>
+    <p class="lead">A classic form: checked on the server, saved with Post/Redirect/Get.</p>
+  </div>
+
+  {{if formErrors}}
+  <div class="alert alert-danger" role="alert">Some fields need attention.</div>
+  {{endif}}
+  {{set formattrs := {"novalidate": true}}}
+  {{call f.form(form_action, attrs=formattrs)}}
+  {{>f.input("title", label="Title", required=true, maxlength=80)}}
+  {{>f.input("duedate", label="Due date", type="date")}}
+  {{>f.checkbox("done", label="Completed")}}
+  {{call f.actions()}}
+  {{>f.submit("Save")}}
+  <a class="btn btn-outline-secondary" href="/web">Cancel</a>
+  {{endcall}}
+  {{endcall}}
+
+{{include "../partials/footer.html"}}

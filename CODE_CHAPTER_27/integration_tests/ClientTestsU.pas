@@ -7,13 +7,6 @@
 // https://github.com/danieleteti/delphimvcframework
 //
 // ***************************************************************************
-//
-// Integration tests: the fixture starts the sample server in-process via
-// the Indy-direct IMVCServer (Listen in Setup, Stop in TearDown) and drives
-// it with TMVCRESTClient. The server is bound to port 8135 so it never
-// clashes with the demo server on 8125.
-//
-// ***************************************************************************
 
 unit ClientTestsU;
 
@@ -72,9 +65,37 @@ uses
   MVCFramework.Commons,
   MVCFramework.Server.Factory,
   MVCFramework.RESTClient,
+  JsonDataObjects,
   SampleEngineConfigU;
 
-{ TClientIntegrationTests }
+function JSONValue(const AResp: IMVCRESTResponse;
+  const APath: array of string): string;
+var
+  LRoot, LNode: TJDOJsonObject;
+  I: Integer;
+begin
+  LRoot := AResp.ToJSONObject;
+  try
+    LNode := LRoot;
+    for I := 0 to High(APath) - 1 do
+      LNode := LNode.O[APath[I]];
+    Result := LNode.S[APath[High(APath)]];
+  finally
+    LRoot.Free;
+  end;
+end;
+
+function JSONArrayCount(const AResp: IMVCRESTResponse): Integer;
+var
+  LArr: TJDOJsonArray;
+begin
+  LArr := AResp.ToJSONArray;
+  try
+    Result := LArr.Count;
+  finally
+    LArr.Free;
+  end;
+end;
 
 procedure TClientIntegrationTests.Setup;
 begin
@@ -88,8 +109,6 @@ begin
     end);
   ConfigureSampleEngine(FEngine);
   FServer := TMVCServerFactory.CreateIndyDirect(FEngine);
-  // Listen is non-blocking: it returns once the socket is open, so the
-  // fixture can keep running. RunAndWait would block the test thread.
   FServer.Listen(TEST_PORT);
 end;
 
@@ -114,7 +133,7 @@ var
 begin
   LResp := NewClient.Get('/api/people');
   Assert.AreEqual(200, LResp.StatusCode);
-  Assert.AreEqual(3, LResp.ToJSONArray.Count);
+  Assert.AreEqual(3, JSONArrayCount(LResp));
 end;
 
 procedure TClientIntegrationTests.Test_Get_Person_Returns_Expected_Payload;
@@ -123,8 +142,8 @@ var
 begin
   LResp := NewClient.Get('/api/people/1');
   Assert.AreEqual(200, LResp.StatusCode);
-  Assert.AreEqual('Daniele', LResp.ToJSONObject.S['firstName']);
-  Assert.AreEqual('Teti', LResp.ToJSONObject.S['lastName']);
+  Assert.AreEqual('Daniele', JSONValue(LResp, ['firstName']));
+  Assert.AreEqual('Teti', JSONValue(LResp, ['lastName']));
 end;
 
 procedure TClientIntegrationTests.Test_Post_Person_Returns_201_With_Location;
@@ -144,9 +163,8 @@ begin
   LResp := NewClient.Put('/api/people/7',
     '{"firstName":"Steve","lastName":"Rogers"}');
   Assert.AreEqual(200, LResp.StatusCode);
-  // OKResponse(TObject) wraps the body under a "data" node.
   Assert.AreEqual('Steve',
-    LResp.ToJSONObject.O['data'].S['firstName']);
+    JSONValue(LResp, ['data', 'firstName']));
 end;
 
 procedure TClientIntegrationTests.Test_Patch_Person_Returns_204;
@@ -180,16 +198,15 @@ var
   LResp: IMVCRESTResponse;
 begin
   LClient := NewClient;
-  LToken := LClient
+  LToken := JSONValue(LClient
     .SetBasicAuthorization('tony', 'tony')
-    .Post('/login', '{}')
-    .ToJSONObject.S['token'];
+    .Post('/login', '{}'), ['token']);
   Assert.IsFalse(LToken.IsEmpty, 'login must return a token');
 
   LResp := LClient.SetBearerAuthorization(LToken).Get('/api/secret');
   Assert.AreEqual(200, LResp.StatusCode);
   Assert.AreEqual('Natasha',
-    LResp.ToJSONObject.O['data'].S['firstName']);
+    JSONValue(LResp, ['data', 'firstName']));
 end;
 
 procedure TClientIntegrationTests.Test_Upload_File_Is_Summarized;
@@ -205,7 +222,7 @@ begin
       .Post('/api/upload');
     Assert.AreEqual(200, LResp.StatusCode);
     Assert.AreEqual('ch26_test_upload.txt',
-      LResp.ToJSONObject.O['data'].S['fileName']);
+      JSONValue(LResp, ['data', 'fileName']));
   finally
     TFile.Delete(LFile);
   end;
@@ -218,7 +235,7 @@ begin
   LResp := NewClient.Get('/api/files/report.txt');
   Assert.AreEqual(200, LResp.StatusCode);
   Assert.StartsWith('text/plain', LResp.ContentType);
-  Assert.Contains(LResp.Content, '3.5.0-silicon-rc4');
+  Assert.Contains(LResp.Content, DMVCFRAMEWORK_VERSION);
 end;
 
 initialization

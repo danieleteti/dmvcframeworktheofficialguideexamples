@@ -53,7 +53,7 @@
         <DCC_DebugDCUs>true</DCC_DebugDCUs>
         <DCC_DebugInfoInExe>true</DCC_DebugInfoInExe>
         <DCC_RemoteDebug>true</DCC_RemoteDebug>
-        <Defines>DEBUG;$(Defines)</Defines>
+        <DCC_Define>DEBUG;$(DCC_Define)</DCC_Define>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2)'!=''">
         <DCC_LocalDebugSymbols>false</DCC_LocalDebugSymbols>
@@ -67,6 +67,7 @@
         </DelphiCompile>
         <DCCReference Include="Controllers.HomeU.pas"/>
         <DCCReference Include="DemoController.pas"/>
+        <DCCReference Include="Controllers.PatrolsU.pas"/>
         <DCCReference Include="EntitiesU.pas"/>
         <DCCReference Include="BootConfigU.pas"/>
         <DCCReference Include="EngineConfigU.pas"/>

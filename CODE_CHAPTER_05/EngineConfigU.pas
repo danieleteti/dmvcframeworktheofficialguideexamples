@@ -23,22 +23,15 @@ uses
   Controllers.HomeU,
   Controllers.PeopleU,
   MVCFramework.Commons,
-  MVCFramework.Middleware.CORS,
-  MVCFramework.Middleware.Compression;
+  MVCFramework.Filters;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // Controllers
   AEngine.AddController(THomeController);
   AEngine.AddController(TPeopleController);
-  // Controllers - END
 
-  // Middleware
-  // This chapter is about validation, so the endpoint is left open:
-  // no JWT here. Authentication is covered in Chapter 12.
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  AEngine.AddMiddleware(TMVCCORSMiddleware.Create);
-  // Middleware - END
+  AEngine.Use(CORSHTTPFilter('*'));
+  AEngine.Use(CompressionHTTPFilter(1024));
 end;
 
 end.

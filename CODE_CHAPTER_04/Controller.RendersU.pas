@@ -22,7 +22,6 @@ type
   [MVCPath('/api')]
   TRendersController = class(TMVCController)
   public
-    // --- Objects and lists of objects ----------------------------------
     [MVCPath('/agents/($id)')]
     [MVCHTTPMethod([httpGET])]
     function GetAgent(const id: Integer): TAgent;
@@ -31,14 +30,12 @@ type
     [MVCHTTPMethod([httpGET])]
     function GetAgents: TObjectList<TAgent>;
 
-    // --- CSV output with the three presets ------------------------------
     [MVCPath('/agents.csv')]
     [MVCHTTPMethod([httpGET])]
     [MVCProduces(TMVCMediaType.TEXT_CSV)]
     function GetAgentsAsCSV(
       const [MVCFromQueryString('preset', 'default')] Preset: String): String;
 
-    // --- Lists of simple types as the root response ---------------------
     [MVCPath('/skill-names')]
     [MVCHTTPMethod([httpGET])]
     function GetSkillNames: TMVCListOfString;
@@ -47,30 +44,60 @@ type
     [MVCHTTPMethod([httpGET])]
     function GetClearanceLevels: TMVCListOfInteger;
 
-    // --- Controlling nulls (MVCSerializeNulls) --------------------------
     [MVCPath('/heroes/($id)')]
     [MVCHTTPMethod([httpGET])]
     function GetHero(const id: Integer): THero;
 
-    // --- Breaking change 1: TGUID dashes vs braces ----------------------
     [MVCPath('/gadgets/($id)')]
     [MVCHTTPMethod([httpGET])]
     function GetGadget(const id: Integer): TGadget;
 
-    // --- Breaking change 2: zero TDateTime vs NullableTDateTime ---------
     [MVCPath('/missions/($id)')]
     [MVCHTTPMethod([httpGET])]
     function GetMission(const id: Integer): TMission;
 
-    // --- Socket-level streaming: declarative TMVCStreamedResponse -------
     [MVCPath('/agents/streamed')]
     [MVCHTTPMethod([httpGET])]
     function GetAgentsStreamed: TMVCStreamedResponse;
 
-    // --- Socket-level streaming: explicit TMVCJSONArrayWriter -----------
     [MVCPath('/agents/jsonarray')]
     [MVCHTTPMethod([httpGET])]
     procedure StreamAgentsAsJSONArray;
+
+    [MVCPath('/agents/items')]
+    [MVCHTTPMethod([httpGET])]
+    function GetAgentItems(
+      const [MVCFromQueryString('count', 100000)] Count: Integer)
+      : TMVCStreamedResponse;
+
+    [MVCPath('/agents/each')]
+    [MVCHTTPMethod([httpGET])]
+    function GetAgentEach(
+      const [MVCFromQueryString('count', 100000)] Count: Integer)
+      : TMVCStreamedResponse;
+
+    [MVCPath('/agents/range')]
+    [MVCHTTPMethod([httpGET])]
+    function GetAgentRange(
+      const [MVCFromQueryString('count', 100000)] Count: Integer)
+      : TMVCStreamedResponse;
+
+    [MVCPath('/telemetry')]
+    [MVCHTTPMethod([httpPOST])]
+    function PostTelemetry(
+      const [MVCFromBody] Telemetry: TTelemetry): TTelemetry;
+
+    [MVCPath('/vnd/agents')]
+    [MVCHTTPMethod([httpGET])]
+    [MVCProduces('application/vnd.api+json')]
+    function GetAgentsVnd: TObjectList<TAgent>;
+
+    [MVCPath('/vnd/agents')]
+    [MVCHTTPMethod([httpPOST])]
+    [MVCConsumes('application/vnd.api+json')]
+    [MVCProduces('application/vnd.api+json')]
+    function CreateAgentVnd(
+      [MVCFromBody] const Agent: TAgent): IMVCResponse;
   end;
 
 implementation
@@ -83,9 +110,9 @@ uses
   FireDAC.Comp.Client,
   MVCFramework.Serializer.Commons,
   MVCFramework.SSE.Writer,
-  MVCFramework.DataSet.Utils;
-
-{ TRendersController }
+  MVCFramework.DataSet.Utils,
+  MVCFramework.Logger,
+  AgentRangeU;
 
 function NewSkill(const AName: String; ALevel: Integer): TSkill;
 begin
@@ -180,8 +207,6 @@ function TRendersController.GetHero(const id: Integer): THero;
 begin
   Result := THero.Create;
   Result.Name := 'Steve Rogers';
-  // CallSign left unset (NullableString with no value)
-  // Sidekick left nil
 end;
 
 function TRendersController.GetGadget(const id: Integer): TGadget;
@@ -196,8 +221,6 @@ function TRendersController.GetMission(const id: Integer): TMission;
 begin
   Result := TMission.Create;
   Result.Name := 'Operation Insight';
-  // ActivatedOn left at 0 -> serializes as the 1899-12-30 epoch
-  // RetiredOn left unset -> serializes as null
   Result.PrecisionFactor := 1E-10;
 end;
 
@@ -206,12 +229,6 @@ var
   lMem: TFDMemTable;
   I: Integer;
 begin
-  // A row source that stands in for a large, forward-only query. The
-  // point of this endpoint is not the source but the render: the
-  // framework flushes the JSON array to the socket as chunked transfer,
-  // so the full payload is never assembled in memory and framework-side
-  // RAM stays flat regardless of row count. StreamDataSet owns and frees
-  // the dataset after rendering (AOwnsDataSet = True), so I do not.
   lMem := TFDMemTable.Create(nil);
   lMem.FieldDefs.Add('id', ftInteger);
   lMem.FieldDefs.Add('code_name', ftString, 40);
@@ -229,16 +246,11 @@ var
   lAgent: TAgent;
   I: Integer;
 begin
-  // The explicit-writer variant. This is the one sanctioned place where
-  // an action is a procedure rather than a function: the writer takes
-  // over the socket, so there is nothing to return. Each agent is built,
-  // serialized, sent and freed inside the loop, so exactly one agent and
-  // one JSON value live at any instant: genuinely flat RAM end to end.
   lWriter := TMVCJSONArrayWriter.Create(Context);
   try
     for I := 1 to 100000 do
     begin
-      if not lWriter.Connected then // client went away: stop early
+      if not lWriter.Connected then
         Break;
       lAgent := TAgent.Create;
       try
@@ -252,8 +264,67 @@ begin
       end;
     end;
   finally
-    lWriter.Free; // emits the closing "]" and closes the socket
+    lWriter.Free;
   end;
+end;
+
+function TRendersController.GetAgentItems(
+  const Count: Integer): TMVCStreamedResponse;
+var
+  lNext: Integer;
+begin
+  lNext := 0;
+  Result := StreamItems<TAgent>(
+    function(out AItem: TAgent): Boolean
+    begin
+      Inc(lNext);
+      Result := lNext <= Count;
+      if Result then
+        AItem := NewFieldAgent(lNext);
+    end,
+    True,
+    procedure
+    begin
+      LogI(Format('agents/items: done after %d agents',
+        [lNext - 1]));
+    end);
+end;
+
+function TRendersController.GetAgentEach(
+  const Count: Integer): TMVCStreamedResponse;
+begin
+  Result := StreamEach<TAgent>(
+    procedure(const AYield: TMVCYield<TAgent>)
+    var
+      I: Integer;
+    begin
+      for I := 1 to Count do
+        if not AYield(NewFieldAgent(I)) then
+          Exit;
+    end);
+end;
+
+function TRendersController.GetAgentRange(
+  const Count: Integer): TMVCStreamedResponse;
+begin
+  Result := StreamItems<TAgent>(TAgentRange.Create(Count));
+end;
+
+function TRendersController.PostTelemetry(
+  const Telemetry: TTelemetry): TTelemetry;
+begin
+  Result := Telemetry;
+end;
+
+function TRendersController.GetAgentsVnd: TObjectList<TAgent>;
+begin
+  Result := GetAgents;
+end;
+
+function TRendersController.CreateAgentVnd(
+  const Agent: TAgent): IMVCResponse;
+begin
+  Result := CreatedResponse('/api/agents/3', Agent);
 end;
 
 end.

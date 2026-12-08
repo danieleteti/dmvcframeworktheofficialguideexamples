@@ -37,7 +37,6 @@ type
     function CreateLending(
       [MVCFromBody] const Lending: TLending): IMVCResponse;
 
-    // Master-detail: one customer, many lendings, one transaction.
     [MVCPath('/checkout')]
     [MVCHTTPMethod([httpPOST])]
     function Checkout(
@@ -90,7 +89,6 @@ begin
     raise EMVCException.Create(HTTP_STATUS.UnprocessableEntity,
       'A checkout must contain at least one lending');
   end;
-  // The whole checkout succeeds or fails as a single unit.
   var lTx := TMVCActiveRecord.UseTransactionContext;
   for lLending in ACheckout.Lendings do
   begin

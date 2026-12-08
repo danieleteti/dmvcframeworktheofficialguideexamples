@@ -7,11 +7,6 @@
 // https://github.com/danieleteti/delphimvcframework
 //
 // ***************************************************************************
-//
-// Chapter 23 - HTTP.sys variant (Windows kernel-mode).
-// TMVCServerFactory.CreateHttpSys returns a server backed by the Windows
-// HTTP Server API (the same stack IIS uses). Binding "localhost:PORT"
-// works without admin; binding "+:PORT" needs a URL ACL (see README).
 
 program ServerHttpSys;
 
@@ -33,23 +28,23 @@ uses
 
 procedure RunServer(APort: Integer);
 var
-  LEngine: TMVCEngine;
-  LServer: IMVCServer;
+  lEngine: TMVCEngine;
+  lServer: IMVCServer;
 begin
-  LEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  lEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.ServerName] := 'HTTP.sys';
+      AConfig[TMVCConfigKey.ServerName] := 'HTTP.sys';
     end);
   try
-    ConfigureEngine(LEngine);
-    LServer := TMVCServerFactory.CreateHttpSys(LEngine);
+    ConfigureEngine(lEngine);
+    lServer := TMVCServerFactory.CreateHttpSys(lEngine);
     LogI('Starting on http://localhost:' + APort.ToString +
       ' (HTTP.sys). Press Ctrl+C to shut down.');
-    LServer.RunAndWait(APort, 'localhost');
-    LServer := nil;
+    lServer.RunAndWait(APort, 'localhost');
+    lServer := nil;
   finally
-    LEngine.Free;
+    lEngine.Free;
   end;
 end;
 

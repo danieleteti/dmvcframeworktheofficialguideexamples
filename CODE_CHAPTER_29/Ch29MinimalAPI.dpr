@@ -24,8 +24,9 @@ uses
   MVCFramework.Server.Factory,
   MVCFramework.View.Renderers.TemplatePro,
   MVCFramework.MinimalAPI,
+  MVCFramework.Filters,
   MVCFramework.OpenAPI3,
-  MVCFramework.Middleware.OpenAPI3,
+  MVCFramework.Filters.OpenAPI,
   EntitiesU in 'EntitiesU.pas',
   ConnectionU in 'ConnectionU.pas',
   BootConfigU in 'BootConfigU.pas',
@@ -37,20 +38,12 @@ uses
 
 procedure RegisterServices;
 begin
-  // Register the services the handlers inject by interface. A per-request
-  // singleton is the right default for anything that touches the database.
   DefaultMVCServiceContainer.RegisterType(
     TStatsService, IStatsService, TRegistrationType.SingletonPerRequest);
   DefaultMVCServiceContainer.Build;
 end;
 
-// An engine-wide HTTP filter (the transport tier). Unlike endpoint filters,
-// which only wrap matched lambda routes, an HTTP filter wraps the ENTIRE
-// dispatch: it runs before routing, sees every request (matched route or 404),
-// can short-circuit before any route is tried, and can transform the response
-// on the way out. Here we time the whole round trip and stamp two headers on
-// every response. Wired with LEngine.UseHTTPFilter.
-function RequestIdFilter: TMVCHTTPFilter;
+function RequestIdHTTPFilter: TMVCHTTPFilter;
 begin
   Result := procedure(const AContext: TWebContext;
                       const ANext: TMVCHTTPFilterNext)
@@ -60,9 +53,7 @@ begin
     begin
       lReqId := TGUID.NewGuid.ToString.Trim(['{', '}']);
       lSW := TStopwatch.StartNew;
-      ANext();  // run the rest of the chain, the router and the matched route
-      // Everything below runs AFTER the route produced its response, so the
-      // headers land on whatever came back, a 200 or a 404 alike.
+      ANext();
       AContext.Response.SetCustomHeader('X-Request-Id', lReqId);
       AContext.Response.SetCustomHeader('X-Response-Time-ms',
         lSW.ElapsedMilliseconds.ToString);
@@ -80,7 +71,6 @@ begin
     begin
       Config[TMVCConfigKey.DefaultContentType] :=
         TMVCMediaType.APPLICATION_JSON;
-      // The HTML route under .AsWeb renders TemplatePro views from here.
       Config[TMVCConfigKey.ViewPath] := 'templates';
       Config[TMVCConfigKey.DefaultViewFileExtension] := 'html';
       Config[TMVCConfigKey.ViewCache] := 'false';
@@ -88,23 +78,20 @@ begin
   try
     LEngine.SetViewEngine(TMVCTemplateProViewEngine);
 
-    // The OpenAPI 3.1 emitter is a classic middleware. It must be added
-    // BEFORE the first Root/Prefix call: the minimal-API dispatcher
-    // short-circuits matched routes, so a middleware added after it would
-    // never see /openapi.json.
     LOAInfo.Title := 'Municipal Library Minimal API';
     LOAInfo.Version := '1.0';
     LOAInfo.Description := 'The Municipal Library, exposed as lambda routes.';
     LOAInfo.ContactName := 'DMVCFramework';
     LOAInfo.ContactUrl := 'https://github.com/danieleteti/delphimvcframework';
     LOAInfo.LicenseName := 'Apache-2.0';
-    LEngine.AddMiddleware(TMVCOpenAPI3Middleware.Create(LEngine, LOAInfo));
+    LEngine.Use(OpenAPIHTTPFilter(LEngine, LOAInfo));
 
-    // Engine-wide transport filter: stamps X-Request-Id / X-Response-Time-ms
-    // on every response, before routing even begins. Chainable.
-    LEngine.UseHTTPFilter(RequestIdFilter());
+    LEngine
+      .Use(IPBlockHTTPFilter(['203.0.113.7']))
+      .Use(RequestIdHTTPFilter());
 
-    // Wire every lambda route off the engine's root group.
+    ConfigureGuards(LEngine);
+
     ConfigureRoutes(LEngine.Root);
 
     LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
@@ -120,7 +107,7 @@ end;
 begin
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger; before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Minimal API ** build ' + DMVCFRAMEWORK_VERSION);
   try

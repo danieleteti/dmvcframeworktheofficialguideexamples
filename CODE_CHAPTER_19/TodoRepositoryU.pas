@@ -10,11 +10,6 @@
 
 unit TodoRepositoryU;
 
-// A tiny, thread-safe, in-memory store for the Todo case study.
-// No database on purpose: the chapter is about the web tier, not
-// persistence. A single critical section guards the list, because an
-// Indy-direct server serves requests on many threads at once.
-
 interface
 
 uses
@@ -23,7 +18,6 @@ uses
   EntitiesU;
 
 type
-  // What "all / active / completed" means for the filter buttons.
   TTodoFilter = (tfAll, tfActive, tfCompleted);
 
   TTodoRepository = class
@@ -36,38 +30,33 @@ type
     constructor Create;
     destructor Destroy; override;
 
-    // Returns a fresh, caller-owned list of clones that match the
-    // filter. Cloning means the caller can hand the list to the view
-    // engine (which frees it) without touching the live store.
-    function GetAll(const AFilter: TTodoFilter): TObjectList<TTodo>;
+    function GetAll(const AFilter: TTodoFilter;
+      const ASearch: String): TObjectList<TTodo>;
 
-    // Like GetAll, but only the rows of one page (1-based). Sets
-    // AHasMore to True when at least one more page exists, so the view
-    // knows whether to emit the infinite-scroll sentinel.
     function GetPage(const AFilter: TTodoFilter;
-      const APage, APageSize: Integer;
+      const ASearch: String; const APage, APageSize: Integer;
       out AHasMore: Boolean): TObjectList<TTodo>;
 
-    // Adds a todo and returns its new ID.
+    function Find(const AID: Integer): TTodo;
+
+    function Update(const ATodo: TTodo): Boolean;
+
     function Add(const ATitle: String): Integer;
 
-    // Flips the done flag; returns a clone of the updated todo, or nil.
     function Toggle(const AID: Integer): TTodo;
 
-    // Removes a todo; returns True if something was removed.
     function Delete(const AID: Integer): Boolean;
 
-    // Counts the items still to do (used by the footer badge).
     function ActiveCount: Integer;
   end;
 
-// One shared instance for the whole process.
 function TodoRepository: TTodoRepository;
 
 implementation
 
 uses
-  System.SysUtils;
+  System.SysUtils,
+  System.StrUtils;
 
 var
   gTodoRepository: TTodoRepository = nil;
@@ -77,17 +66,12 @@ begin
   Result := gTodoRepository;
 end;
 
-{ TTodoRepository }
-
 constructor TTodoRepository.Create;
 begin
   inherited Create;
   fLock := TCriticalSection.Create;
   fItems := TObjectList<TTodo>.Create(True);
   fNextID := 0;
-  // Seed enough rows that the first page is not empty and infinite
-  // scroll has something to fetch. Names follow the book convention:
-  // Daniele, Bruce, Peter, Scott, Tony, Steve, Natasha, Wanda.
   Add('Welcome Daniele to the team');
   Add('Review Bruce''s pull request');
   Add('Call Peter about the demo');
@@ -117,10 +101,11 @@ begin
   Result.ID := ASource.ID;
   Result.Title := ASource.Title;
   Result.Done := ASource.Done;
+  Result.DueDate := ASource.DueDate;
 end;
 
-function TTodoRepository.GetAll(
-  const AFilter: TTodoFilter): TObjectList<TTodo>;
+function TTodoRepository.GetAll(const AFilter: TTodoFilter;
+  const ASearch: String): TObjectList<TTodo>;
 var
   lTodo: TTodo;
   lKeep: Boolean;
@@ -136,6 +121,8 @@ begin
       else
         lKeep := True;
       end;
+      if lKeep and (ASearch <> '') then
+        lKeep := ContainsText(lTodo.Title, ASearch);
       if lKeep then
         Result.Add(CloneOf(lTodo));
     end;
@@ -145,7 +132,7 @@ begin
 end;
 
 function TTodoRepository.GetPage(const AFilter: TTodoFilter;
-  const APage, APageSize: Integer;
+  const ASearch: String; const APage, APageSize: Integer;
   out AHasMore: Boolean): TObjectList<TTodo>;
 var
   lAll: TObjectList<TTodo>;
@@ -153,9 +140,7 @@ var
 begin
   Result := TObjectList<TTodo>.Create(True);
   AHasMore := False;
-  // GetAll already clones and filters under the lock; we just take a
-  // window of it. The list is small, so paging in memory is fine.
-  lAll := GetAll(AFilter);
+  lAll := GetAll(AFilter, ASearch);
   try
     lStart := (APage - 1) * APageSize;
     lEnd := lStart + APageSize - 1;
@@ -182,6 +167,41 @@ begin
     lTodo.Done := False;
     fItems.Add(lTodo);
     Result := lTodo.ID;
+  finally
+    fLock.Leave;
+  end;
+end;
+
+function TTodoRepository.Find(const AID: Integer): TTodo;
+var
+  lTodo: TTodo;
+begin
+  Result := nil;
+  fLock.Enter;
+  try
+    for lTodo in fItems do
+      if lTodo.ID = AID then
+        Exit(CloneOf(lTodo));
+  finally
+    fLock.Leave;
+  end;
+end;
+
+function TTodoRepository.Update(const ATodo: TTodo): Boolean;
+var
+  lTodo: TTodo;
+begin
+  Result := False;
+  fLock.Enter;
+  try
+    for lTodo in fItems do
+      if lTodo.ID = ATodo.ID then
+      begin
+        lTodo.Title := ATodo.Title;
+        lTodo.DueDate := ATodo.DueDate;
+        lTodo.Done := ATodo.Done;
+        Exit(True);
+      end;
   finally
     fLock.Leave;
   end;

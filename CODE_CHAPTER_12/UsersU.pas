@@ -10,10 +10,6 @@
 
 unit UsersU;
 
-// A tiny in-memory user store for the Authentication & Authorization
-// chapter. Passwords are NEVER kept in clear text: each record holds a
-// random salt and the PBKDF2 hash of the password. No database needed.
-
 interface
 
 uses
@@ -40,19 +36,16 @@ type
       out Roles: TArray<string>): Boolean;
   end;
 
-// PBKDF2 helpers built on the framework's MVCFramework.Crypt.Utils.
 function MakeSalt: TBytes;
 function HashPassword(const Password: string;
   const Salt: TBytes): TBytes;
 
-// Process-wide store, seeded with the Marvel cast at startup.
 function Users: TUserStore;
 
 implementation
 
 uses
   System.NetEncoding,
-  IdHMACSHA1,
   MVCFramework.Crypt.Utils;
 
 const
@@ -60,24 +53,19 @@ const
   PBKDF2_KEYLEN_BYTES = 32;
 
 function MakeSalt: TBytes;
-var
-  I: Integer;
 begin
-  SetLength(Result, 16);
-  for I := 0 to High(Result) do
-    Result[I] := Byte(Random(256));
+  Result := RandomBytes(16);
 end;
 
 function HashPassword(const Password: string;
   const Salt: TBytes): TBytes;
 begin
-  // PBKDF2-HMAC-SHA1: salt + stretch the password 100,000 times.
   Result := PBKDF2(
     TEncoding.UTF8.GetBytes(Password),
     Salt,
     PBKDF2_ITERATIONS,
     PBKDF2_KEYLEN_BYTES,
-    TIdHMACSHA1);
+    pbhSHA256);
 end;
 
 function SameBytes(const A, B: TBytes): Boolean;
@@ -89,10 +77,8 @@ begin
   Result := True;
   for I := 0 to High(A) do
     if A[I] <> B[I] then
-      Result := False; // constant-time-ish: no early exit
+      Result := False;
 end;
-
-{ TUserStore }
 
 constructor TUserStore.Create;
 begin
@@ -141,7 +127,6 @@ begin
   if gUsers = nil then
   begin
     gUsers := TUserStore.Create;
-    // Marvel cast. In a real system this comes from a database.
     gUsers.AddUser('bruce', 'banner-secret', ['admin', 'user']);
     gUsers.AddUser('peter', 'parker-secret', ['user']);
     gUsers.AddUser('scott', 'lang-secret', ['user']);

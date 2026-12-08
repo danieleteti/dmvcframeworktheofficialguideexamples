@@ -1,0 +1,28 @@
+{{extends "../baselayout.html"}}
+{{import "../lib/forms_bootstrap5.tpro" as f}}
+
+{{block "title"}}Propose a hero{{endblock}}
+
+{{block "body"}}
+  <div class="hero">
+    <h1>Propose a hero</h1>
+    <p class="lead mb-0">Checked on the server by the entity's validators.</p>
+  </div>
+
+  {{if sent}}<div class="alert alert-success">Proposal for {{:sent}} received.</div>{{endif}}
+  {{if formErrors}}<div class="alert alert-danger">Some fields need attention.</div>{{endif}}
+
+  {{set formattrs := {"novalidate": true}}}
+  {{set notesattrs := {"placeholder": "Powers & weaknesses"}}}
+  {{call f.form("/web/proposals/new", attrs=formattrs)}}
+  {{>f.input("Alias", label="Alias", required=true, maxlength=30, prepend="&#9733;")}}
+  {{>f.input("RealName", label="Real name", maxlength=60)}}
+  {{>f.select("Team", teams, label="Team", empty="Choose a team", required=true)}}
+  {{>f.textarea("Notes", label="Notes", rows=3, attrs=notesattrs)}}
+  {{>f.checkbox("Active", label="Active on the field")}}
+  {{call f.actions()}}
+  {{>f.submit("Send proposal")}}
+  <a class="btn btn-outline-secondary" href="/web/heroes">Cancel</a>
+  {{endcall}}
+  {{endcall}}
+{{endblock}}

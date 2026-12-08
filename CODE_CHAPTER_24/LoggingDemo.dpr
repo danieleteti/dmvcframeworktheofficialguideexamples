@@ -26,7 +26,7 @@ uses
   Controllers.OrdersU in 'Controllers.OrdersU.pas',
   LoggerSinksU in 'LoggerSinksU.pas',
   MetricsU in 'MetricsU.pas',
-  Middleware.MetricsU in 'Middleware.MetricsU.pas',
+  HTTPFilters.MetricsU in 'HTTPFilters.MetricsU.pas',
   BootConfigU in 'BootConfigU.pas',
   EngineConfigU in 'EngineConfigU.pas';
 
@@ -34,8 +34,6 @@ uses
 
 procedure RegisterMetrics;
 begin
-  // The custom business metrics this server exposes alongside the
-  // built-in request counters.
   Metrics.RegisterCounter('orders_served_total',
     'Total orders successfully served.');
   Metrics.RegisterCounter('orders_cancelled_total',
@@ -44,42 +42,42 @@ end;
 
 procedure RunServer(APort: Integer);
 var
-  LEngine: TMVCEngine;
-  LServer: IMVCServer;
+  lEngine: TMVCEngine;
+  lServer: IMVCServer;
 begin
-  LEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  lEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.DefaultContentType] :=
+      AConfig[TMVCConfigKey.DefaultContentType] :=
         dotEnv.Env('dmvc.default.content_type',
           TMVCConstants.DEFAULT_CONTENT_TYPE);
-      Config[TMVCConfigKey.DefaultContentCharset] :=
+      AConfig[TMVCConfigKey.DefaultContentCharset] :=
         dotEnv.Env('dmvc.default.content_charset',
           TMVCConstants.DEFAULT_CONTENT_CHARSET);
-      Config[TMVCConfigKey.AllowUnhandledAction] :=
+      AConfig[TMVCConfigKey.AllowUnhandledAction] :=
         dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
-      Config[TMVCConfigKey.LoadSystemControllers] :=
-        dotEnv.Env('dmvc.load_system_controllers', 'true');
-      Config[TMVCConfigKey.ExposeServerSignature] :=
+      AConfig[TMVCConfigKey.LoadSystemControllers] :=
+        dotEnv.Env('dmvc.load_system_controllers', 'false');
+      AConfig[TMVCConfigKey.ExposeServerSignature] :=
         dotEnv.Env('dmvc.expose_server_signature', 'false');
-      Config[TMVCConfigKey.ServerName] := 'LoggingDemo';
+      AConfig[TMVCConfigKey.ServerName] := 'LoggingDemo';
     end);
   try
-    ConfigureEngine(LEngine);
-    LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
+    ConfigureEngine(lEngine);
+    lServer := TMVCServerFactory.CreateIndyDirect(lEngine);
     LogI('Starting on http://localhost:' + APort.ToString +
       ' (Indy Direct). Press Ctrl+C to shut down.');
-    LServer.RunAndWait(APort);
-    LServer := nil;
+    lServer.RunAndWait(APort);
+    lServer := nil;
   finally
-    LEngine.Free;
+    lEngine.Free;
   end;
 end;
 
 begin
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + multi-sink logger + profiler; before any LogI call
+  Boot;
   RegisterMetrics;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);

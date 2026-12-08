@@ -7,12 +7,6 @@
 // https://github.com/danieleteti/delphimvcframework
 //
 // ***************************************************************************
-//
-// Chapter 23 - HTTPS variant (Indy direct + TaurusTLS).
-// Same Indy direct server as ServerIndyDirect, but TLS is switched on by
-// adding MVCFramework.Server.HTTPS.TaurusTLS to the uses clause and wiring
-// the configurator plus the cert/key files. Serves on port 8443.
-// Generate the self-signed cert with the steps in README.md.
 
 program ServerHttpsIndy;
 
@@ -30,33 +24,36 @@ uses
   MVCFramework.Server.HTTPS.TaurusTLS,
   Controllers.PingU in 'Controllers.PingU.pas',
   BootConfigU in 'BootConfigU.pas',
-  EngineConfigU in 'EngineConfigU.pas';
+  EngineConfigU in 'EngineConfigU.pas',
+  HttpsOwnHandlerU in 'HttpsOwnHandlerU.pas';
 
 {$R *.res}
 
 procedure RunServer(APort: Integer);
 var
-  LEngine: TMVCEngine;
-  LServer: IMVCIndyServer;
+  lEngine: TMVCEngine;
+  lServer: IMVCIndyServer;
 begin
-  LEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  lEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.ServerName] := 'Indy direct (HTTPS)';
+      AConfig[TMVCConfigKey.ServerName] := 'Indy direct (HTTPS)';
     end);
   try
-    ConfigureEngine(LEngine);
-    LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
-    LServer.HTTPSConfigurator := TaurusTLSIndyConfigurator();
-    LServer.UseHTTPS := True;
-    LServer.CertFile := TPath.Combine(AppPath, 'cert.pem');
-    LServer.KeyFile := TPath.Combine(AppPath, 'key.pem');
+    ConfigureEngine(lEngine);
+    lServer := TMVCServerFactory.CreateIndyDirect(lEngine);
+    lServer.HTTPSConfigurator := TaurusTLSIndyConfigurator();
+    lServer.UseHTTPS := True;
+    lServer.CertFile := TPath.Combine(AppPath, 'cert.pem');
+    lServer.KeyFile := TPath.Combine(AppPath, 'key.pem');
+    if FindCmdLineSwitch('tls13') then
+      lServer.HTTPSConfigurator := TLS13IndyConfigurator();
     LogI('Starting on https://localhost:' + APort.ToString +
       ' (Indy + TaurusTLS). Press Ctrl+C to shut down.');
-    LServer.RunAndWait(APort);
-    LServer := nil;
+    lServer.RunAndWait(APort);
+    lServer := nil;
   finally
-    LEngine.Free;
+    lEngine.Free;
   end;
 end;
 
@@ -69,6 +66,9 @@ begin
     RunServer(8443);
   except
     on E: Exception do
+    begin
       LogF(E.ClassName + ': ' + E.Message);
+      ExitCode := 1;
+    end;
   end;
 end.

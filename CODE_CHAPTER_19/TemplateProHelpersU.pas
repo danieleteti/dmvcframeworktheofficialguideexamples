@@ -18,14 +18,12 @@ uses
 function MyHelper1(const Value: TValue; const Parameters: TArray<TFilterParameter>): TValue;
 function MyHelper2(const Value: TValue; const Parameters: TArray<TFilterParameter>): TValue;
 
-
 procedure TemplateProContextConfigure;
 
 implementation
 
 uses
   System.SysUtils;
-
 
 function MyHelper1(const Value: TValue; const Parameters: TArray<TFilterParameter>): TValue;
 begin
@@ -36,7 +34,6 @@ function MyHelper2(const Value: TValue; const Parameters: TArray<TFilterParamete
 begin
   Result := Value.ToString +  ' (I''m The MyHelper2)';
 end;
-
 
 procedure TemplateProContextConfigure;
 begin
@@ -63,6 +60,5 @@ begin
       end
   end;
 end;
-
 
 end.

@@ -25,6 +25,7 @@ uses
   MVCFramework.Server.Factory,
   MVCFramework.Container,
   Controllers.WebU in 'Controllers.WebU.pas',
+  Controllers.DemoU in 'Controllers.DemoU.pas',
   EntitiesU in 'EntitiesU.pas',
   ServicesU in 'ServicesU.pas',
   TemplateProHelpersU in 'TemplateProHelpersU.pas',
@@ -41,24 +42,21 @@ begin
   LEngine := TMVCEngine.Create(
     procedure(Config: TMVCConfig)
     begin
-      // For a server-side-view app HTML is the default content type.
       Config[TMVCConfigKey.DefaultContentType] :=
         dotEnv.Env('dmvc.default.content_type',
           TMVCMediaType.TEXT_HTML);
       Config[TMVCConfigKey.DefaultContentCharset] :=
         dotEnv.Env('dmvc.default.content_charset',
           TMVCConstants.DEFAULT_CONTENT_CHARSET);
-      // The view file extension used by RenderView ('home/index' ->
-      // templates\home\index.html).
       Config[TMVCConfigKey.DefaultViewFileExtension] :=
         dotEnv.Env('dmvc.default.view_file_extension', 'html');
-      // Where TemplatePro looks for templates.
       Config[TMVCConfigKey.ViewPath] :=
         dotEnv.Env('dmvc.view_path',
           TPath.Combine(AppPath, 'templates'));
-      // Cache compiled views? Off in development, on in production.
       Config[TMVCConfigKey.ViewCache] :=
         dotEnv.Env('dmvc.view_cache', 'false');
+      Config[TMVCConfigKey.ViewCacheCheckChanges] :=
+        dotEnv.Env('dmvc.view_cache_check_changes', 'false');
       Config[TMVCConfigKey.LoadSystemControllers] :=
         dotEnv.Env('dmvc.load_system_controllers', 'false');
     end);
@@ -77,7 +75,7 @@ end;
 begin
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + TemplatePro context; before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
 

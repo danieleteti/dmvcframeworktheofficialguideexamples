@@ -29,19 +29,16 @@ uses
   AuthenticationU,
   RefreshTokenU,
   MVCFramework.Commons,
+  MVCFramework.Serializer.Commons,
   MVCFramework.Logger,
   MVCFramework.Cache,
-  MVCFramework.HMAC,
   MVCFramework.JWT,
   MVCFramework.JWT.RSA,
-  MVCFramework.JWT.RefreshToken,
-  MVCFramework.Middleware.JWT,
-  MVCFramework.Middleware.Authentication,
-  MVCFramework.Middleware.Session,
-  MVCFramework.Middleware.CORS,
-  MVCFramework.Middleware.Compression;
+  MVCFramework.Filters,
+  MVCFramework.Filters.Authentication,
+  MVCFramework.MinimalAPI,
+  MVCFramework.DotEnv;
 
-// Shared claims setup: issuer, validity window, issue time.
 function BuildClaimsSetup: TJWTClaimsSetup;
 begin
   Result := procedure(const JWT: TJWT)
@@ -65,16 +62,9 @@ const
      TJWTCheckableClaim.NotBefore,
      TJWTCheckableClaim.IssuedAt];
 
-// --- Mode 1 (default): JWT bearer + token blacklist -------------------
-procedure AddJWTWithBlackList(AEngine: TMVCEngine);
-var
-  lClaims: TJWTClaimsSetup;
-  lOnAcceptToken: TMVCOnAcceptTokenProc;
-  lOnRevokeToken: TMVCOnNewJWTToBlackList;
+procedure AddBlackList(var AOptions: TMVCJWTAuthenticationOptions);
 begin
-  lClaims := BuildClaimsSetup();
-  // A token is accepted only if it is NOT in the blacklist cache.
-  lOnAcceptToken := procedure(AContext: TWebContext;
+  AOptions.OnAcceptToken := procedure(AContext: TWebContext;
     AJWTToken: String; var AAccepted: Boolean)
     var
       lDummy: TValue;
@@ -82,125 +72,126 @@ begin
       AAccepted := not TMVCCacheSingleton.Instance
         .Contains(AJWTToken, lDummy);
     end;
-
-  // Logout drops the current token into the blacklist cache.
-  lOnRevokeToken := procedure(AContext: TWebContext;
+  AOptions.OnNewJWTToBlackList := procedure(AContext: TWebContext;
     AJWTToken: String)
     begin
       TMVCCacheSingleton.Instance.SetValue(AJWTToken, 1);
       LogI('Token revoked (blacklisted)');
     end;
-
-  AEngine.AddMiddleware(
-    UseJWTMiddleware(
-      TAppAuthentication.Create,
-      lClaims,
-      JWTSecret,
-      '/login',
-      CHECKED_CLAIMS,
-      300));
-
-  AEngine.AddMiddleware(
-    UseJWTBlackListMiddleware(
-      lOnAcceptToken,
-      lOnRevokeToken,
-      '/logout'));
 end;
 
-// --- Mode 2: HTTP Basic authentication --------------------------------
+procedure AddJWTWithBlackList(AEngine: TMVCEngine);
+var
+  lOptions: TMVCJWTAuthenticationOptions;
+begin
+  lOptions := TMVCJWTAuthenticationOptions.Default;
+  lOptions.Handler := TAppAuthentication.Create;
+  lOptions.ClaimsSetup := BuildClaimsSetup();
+  lOptions.Secret := JWTSecret;
+  lOptions.ClaimsToCheck := CHECKED_CLAIMS;
+  lOptions.AccessTokenParamName := dotEnv.Env('jwt.access_token_param', '');
+  AddBlackList(lOptions);
+  AEngine.Use(JWTAuthenticationBundle(lOptions));
+end;
+
 procedure AddBasicAuth(AEngine: TMVCEngine);
 begin
-  // Basic auth keeps the identity in a server session, so a session
-  // middleware must come first in the pipeline.
-  AEngine.AddMiddleware(UseMemorySessionMiddleware(30));
-  AEngine.AddMiddleware(
-    TMVCBasicAuthenticationMiddleware.Create(
-      TAppAuthentication.Create,
-      'Ch11 Realm'));
+  AEngine.Use(MemorySessionHTTPFilter(30,
+    SessionCookieFlags(dotEnv.Env('session.cookie.secure', True))));
+  AEngine.Use(BasicAuthenticationBundle(TAppAuthentication.Create,
+    'Ch12 Realm'));
 end;
 
-// --- Mode 3: JWT carried in an HTTPOnly cookie ------------------------
+procedure AddBasicAndJWT(AEngine: TMVCEngine);
+begin
+  AEngine.Use(MemorySessionHTTPFilter(30,
+    SessionCookieFlags(dotEnv.Env('session.cookie.secure', True))));
+  AEngine.Use(BasicAuthenticationBundle(TSchemeAuthentication.Create(True),
+    'Ch12 Realm'));
+  AEngine.Use(JWTAuthenticationBundle(TSchemeAuthentication.Create(False),
+    BuildClaimsSetup(), JWTSecret, '/login'));
+end;
+
+procedure AddCustomAuth(AEngine: TMVCEngine);
+begin
+  AEngine.Use(MemorySessionHTTPFilter(30,
+    SessionCookieFlags(dotEnv.Env('session.cookie.secure', True))));
+  AEngine.Use(CustomAuthenticationBundle(TAppAuthentication.Create,
+    '/auth/session'));
+end;
+
+procedure AddCSRFProtection(AEngine: TMVCEngine);
+begin
+  AEngine.Use(CSRFHTTPFilter(CSRFSecret, CSRFSessionId,
+    'X-CSRF-Token', 'csrf_token', ['/login']));
+end;
+
 procedure AddJWTOverCookie(AEngine: TMVCEngine);
 var
-  lClaims: TJWTClaimsSetup;
+  lOptions: TMVCJWTCookieAuthenticationOptions;
 begin
-  lClaims := BuildClaimsSetup();
-  // Same JWT validation, but the token rides in a Set-Cookie/Cookie
-  // pair instead of the Authorization header. /logout clears it.
-  // The cookie flags are defaults of this middleware and are spelled out
-  // here so the security posture is readable at the call site.
-  AEngine.AddMiddleware(
-    UseJWTCookieAuthentication(
-      TAppAuthentication.Create,
-      lClaims,
-      JWTSecret,
-      '/login',
-      '/logout',
-      CHECKED_CLAIMS,
-      300)
-    .SetCookieSecure(True)
-    .SetCookieSameSite(ssStrict));
+  lOptions := TMVCJWTCookieAuthenticationOptions.Default;
+  lOptions.Handler := TAppAuthentication.Create;
+  lOptions.ClaimsSetup := BuildClaimsSetup();
+  lOptions.Secret := JWTSecret;
+  lOptions.ClaimsToCheck := CHECKED_CLAIMS;
+  lOptions.Cookie.Secure := dotEnv.Env('jwt.cookie.secure', True);
+  lOptions.LoginAllowedOrigins := dotEnv.Env('login.allowed_origins', '')
+    .Split([','], TStringSplitOptions.ExcludeEmpty);
+  if Length(lOptions.LoginAllowedOrigins) = 0 then
+    raise Exception.Create('login.allowed_origins is empty: ' +
+      'list the origins of the pages that may log in');
+  AEngine.Use(JWTCookieAuthenticationBundle(lOptions));
 end;
 
-// --- Mode 4: JWT signed with RS256 (asymmetric keypair) ---------------
 procedure AddJWTAsymmetric(AEngine: TMVCEngine);
 var
-  lClaims: TJWTClaimsSetup;
+  lOptions: TMVCJWTAuthenticationOptions;
   lPrivateKeyFile: string;
   lPublicKeyFile: string;
 begin
-  lClaims := BuildClaimsSetup();
-  // The PEM keypair lives next to the executable. The paths can be
-  // overridden with the JWT_PRIVATE_KEY_FILE / JWT_PUBLIC_KEY_FILE keys.
   lPrivateKeyFile := dotEnv.Env('JWT_PRIVATE_KEY_FILE',
     TPath.Combine(AppPath, 'jwt-private.pem'));
   lPublicKeyFile := dotEnv.Env('JWT_PUBLIC_KEY_FILE',
     TPath.Combine(AppPath, 'jwt-public.pem'));
 
-  // Same auth handler and claims, but the token is signed with the
-  // private RSA key and verified with the public one (RS256). The
-  // signer overload of UseJWTMiddleware takes an IJWTSigner instead
-  // of a shared secret string.
-  AEngine.AddMiddleware(
-    UseJWTMiddleware(
-      TAppAuthentication.Create,
-      lClaims,
-      TRSAJWTSigner.CreateFromFiles(
-        JWT_RS256, lPrivateKeyFile, lPublicKeyFile),
-      '/login',
-      CHECKED_CLAIMS,
-      300));
+  lOptions := TMVCJWTAuthenticationOptions.Default;
+  lOptions.Handler := TAppAuthentication.Create;
+  lOptions.ClaimsSetup := BuildClaimsSetup();
+  lOptions.ClaimsToCheck := CHECKED_CLAIMS;
+  lOptions.Signer := TRSAJWTSigner.CreateFromFiles(
+    JWT_RS256, lPrivateKeyFile, lPublicKeyFile);
+  AEngine.Use(JWTAuthenticationBundle(lOptions));
 end;
 
-// --- Mode 5: short access token + revocable refresh token -------------
 procedure AddJWTRefresh(AEngine: TMVCEngine);
+var
+  lOptions: TMVCJWTAuthenticationOptions;
 begin
-  // Build the shared config/store/core. The JWT validation middleware below
-  // must agree on secret, HMAC algorithm (HS512) and issuer.
-  InitRefreshTokens(JWTSecret, dotEnv.Env('jwt.issuer', 'Ch12AuthDemo'));
+  lOptions := TMVCJWTAuthenticationOptions.Default;
+  lOptions.Handler := TAppAuthentication.Create;
+  lOptions.Secret := JWTSecret;
+  lOptions.RefreshToken.Issuer := dotEnv.Env('jwt.issuer', 'Ch12AuthDemo');
+  lOptions.RefreshToken.AccessTokenTTLSeconds := 30;
+  lOptions.RefreshToken.RefreshTokenTTLSeconds := 24 * 60 * 60;
+  lOptions.LeewaySeconds := 5;
+  lOptions.RefreshTokenStore := gRefreshStore;
+  AddBlackList(lOptions);
+  AEngine.Use(JWTAuthenticationBundle(lOptions));
+end;
 
-  // The login action returns both tokens, so the JWT middleware auto-login is
-  // not used: point it at an unused segment and let /login reach the
-  // controller. We only check ExpirationTime — the access token is meant to
-  // expire fast and be refreshed, not blacklisted.
-  AEngine.AddController(TRefreshLoginController);
-  AEngine.AddMiddleware(
-    UseJWTMiddleware(
-      TAppAuthentication.Create,
-      procedure(const JWT: TJWT)
-      begin
-        JWT.Claims.Issuer := gRefreshCfg.Issuer;
-      end,
-      JWTSecret,
-      '/__jwt_autologin_unused',
-      [TJWTCheckableClaim.ExpirationTime],
-      0,
-      HMAC_HS512));
-
-  // Owns POST /auth/refresh: validates + rotates the refresh token, detects
-  // reuse (replay revokes the whole family) and renders a fresh pair.
-  AEngine.AddMiddleware(
-    TMVCJWTRefreshTokenMiddleware.Create(gRefreshCfg, gRefreshStore));
+procedure AddReportRoutes(AEngine: TMVCEngine);
+var
+  lReports: TMVCRouteGroup<TObject>;
+begin
+  lReports := AEngine.Root.Prefix('/api/reports')
+    .Use(RequireRoleEndpointFilter('admin'));
+  lReports.MapGet<TWebContext>('/daily',
+    function(Ctx: TWebContext): IMVCResponse
+    begin
+      Result := Ok(StrDict(['report', 'for'],
+        ['daily', Ctx.LoggedUser.UserName]));
+    end);
 end;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
@@ -208,25 +199,28 @@ var
   lMode: string;
   lJWTMode: string;
 begin
-  // Controllers
   AEngine.AddController(THomeController);
   AEngine.AddController(TSecureController);
 
-  // Pick the authentication style at startup via dotEnv.
-  // Default is the JWT bearer + blacklist path (the verified flow).
+  AEngine.Use(CORSHTTPFilter());
+  AEngine.Use(CompressionHTTPFilter());
+
   lMode := dotEnv.Env('auth.mode', 'jwt').ToLower;
   LogI('Authentication mode: ' + lMode);
 
   if lMode = 'basic' then
     AddBasicAuth(AEngine)
+  else if lMode = 'basic+jwt' then
+    AddBasicAndJWT(AEngine)
+  else if lMode = 'custom' then
+    AddCustomAuth(AEngine)
   else if lMode = 'cookie' then
-    AddJWTOverCookie(AEngine)
+  begin
+    AddCSRFProtection(AEngine);
+    AddJWTOverCookie(AEngine);
+  end
   else
   begin
-    // Within the bearer path, jwt.mode selects how the token is
-    // signed: 'symmetric' (default, HMAC-HS512 + blacklist) or
-    // 'asymmetric' (RS256 with a PEM keypair). The default keeps the
-    // original behavior untouched.
     lJWTMode := dotEnv.Env('jwt.mode', 'symmetric').ToLower;
     LogI('JWT signing mode: ' + lJWTMode);
     if lJWTMode = 'asymmetric' then
@@ -237,8 +231,7 @@ begin
       AddJWTWithBlackList(AEngine);
   end;
 
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  AEngine.AddMiddleware(TMVCCORSMiddleware.Create);
+  AddReportRoutes(AEngine);
 end;
 
 end.

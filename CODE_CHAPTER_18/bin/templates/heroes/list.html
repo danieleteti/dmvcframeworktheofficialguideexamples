@@ -1,0 +1,38 @@
+{{extends "../baselayout.html"}}
+
+{{block "title"}}{{"heroes_title"|t}}{{endblock}}
+
+{{block "body"}}
+
+  <div class="hero">
+    <h1>{{"heroes_title"|t}}</h1>
+    <p class="lead mb-0">{{"heroes_intro"|t}}</p>
+  </div>
+
+  <table class="table table-striped align-middle">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>{{"col_alias"|t}}</th>
+        <th>{{"col_realname"|t}}</th>
+        <th>{{"col_team"|t}}</th>
+        <th>{{"col_active"|t}}</th>
+        <th class="text-end">&nbsp;</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{if heroes}}
+        {{for hero in heroes}}
+          {{include "_hero_row.html"}}
+        {{endfor}}
+      {{else}}
+        <tr>
+          <td colspan="6" class="text-center text-secondary">
+            No heroes found.
+          </td>
+        </tr>
+      {{endif}}
+    </tbody>
+  </table>
+
+{{endblock}}

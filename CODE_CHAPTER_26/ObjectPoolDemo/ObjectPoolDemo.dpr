@@ -10,8 +10,6 @@ uses
   MVCFramework.ObjectPool;
 
 type
-  // An "expensive" object: the constructor simulates a costly
-  // setup (think of a connection or a parser warming up).
   TExpensiveWorker = class
   private
     fId: Integer;
@@ -33,7 +31,7 @@ begin
   Inc(GNextId);
   fId := GNextId;
   fInUse := False;
-  Sleep(50); // pretend the setup is expensive
+  Sleep(50);
   Writeln(Format('  [factory] built worker #%d', [fId]));
 end;
 
@@ -54,7 +52,6 @@ var
 begin
   Writeln('=== Borrow, use, return ===');
 
-  // MaxSize=2, no shrinking (ShrinkTriggerSize=0).
   lPool := TPoolFactory.CreatePool<TExpensiveWorker>(2, 0, 0);
 
   Writeln('Pool created (max 2 instances).');
@@ -66,20 +63,14 @@ begin
   lW2 := lPool.GetFromPool;
   Writeln('Borrowed worker #', lW2.Id, ' -> result ', lW2.DoWork);
 
-  // The pool is full now. Asking for a third without releasing
-  // returns nil (or raises if we ask it to).
   lW3 := lPool.GetFromPool(False);
   Writeln('Third borrow with a full pool returned nil: ',
     BoolToStr(lW3 = nil, True));
 
-  // Give the two workers back. They are NOT destroyed,
-  // they go back on the idle stack.
   lPool.ReleaseToPool(lW1);
   lPool.ReleaseToPool(lW2);
   Writeln('Returned both. Idle objects now: ', lPool.Size);
 
-  // Borrowing again reuses the existing instances,
-  // no new "factory" line is printed.
   lW1 := lPool.GetFromPool;
   Writeln('Borrowed again, got recycled worker #', lW1.Id);
   lPool.ReleaseToPool(lW1);
@@ -93,7 +84,6 @@ begin
   Writeln;
   Writeln('=== OnResetState hook ===');
 
-  // Here we use the concrete class so we can set OnResetState.
   lPool := TObjectPool<TExpensiveWorker>.Create(4, 0, 0,
     function: TExpensiveWorker
     begin

@@ -35,7 +35,6 @@ implementation
 uses
   System.StrUtils, System.SysUtils, MVCFramework.Logger;
 
-
 function THomeController.Index: String;
 begin
   Result := '<p>Hello <strong>DelphiMVCFramework</strong> World</p>' +

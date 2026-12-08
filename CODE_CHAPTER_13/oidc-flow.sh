@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Drives the whole OIDC authorization code flow with curl, the way a browser
-# would, so every step can be observed.
 set -e
 cd "$(dirname "$0")"
 rm -f app.jar kc.jar kcform.html

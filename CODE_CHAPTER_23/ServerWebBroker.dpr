@@ -7,15 +7,6 @@
 // https://github.com/danieleteti/delphimvcframework
 //
 // ***************************************************************************
-//
-// Chapter 23 - WebBroker variant.
-// TMVCServerFactory.CreateWebBroker drives the classic TWebModule model
-// (a TIdHTTPWebBrokerBridge in front of a per-module TMVCEngine). The
-// factory builds and owns the module for us, so we pass two callbacks:
-//   - the config action (TMVCConfig values)
-//   - the engine config (controllers and middleware: ConfigureEngine)
-// MainWM.pas/.dfm in this project shows the hand-written WebModule that
-// the factory automates.
 
 program ServerWebBroker;
 
@@ -32,24 +23,24 @@ uses
   Controllers.PingU in 'Controllers.PingU.pas',
   BootConfigU in 'BootConfigU.pas',
   EngineConfigU in 'EngineConfigU.pas',
-  MainWM in 'MainWM.pas' {MainWebModule: TWebModule};
+  MainWM in 'MainWM.pas'  ;
 
 {$R *.res}
 
 procedure RunServer(APort: Integer);
 var
-  LServer: IMVCServer;
+  lServer: IMVCServer;
 begin
-  LServer := TMVCServerFactory.CreateWebBroker(
-    procedure(Config: TMVCConfig)
+  lServer := TMVCServerFactory.CreateWebBroker(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.ServerName] := 'WebBroker';
+      AConfig[TMVCConfigKey.ServerName] := 'WebBroker';
     end,
     ConfigureEngine);
   LogI('Starting on http://localhost:' + APort.ToString +
     ' (WebBroker). Press Ctrl+C to shut down.');
-  LServer.RunAndWait(APort);
-  LServer := nil;
+  lServer.RunAndWait(APort);
+  lServer := nil;
 end;
 
 begin

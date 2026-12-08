@@ -10,9 +10,6 @@
 
 unit BootConfigU;
 
-// Startup configuration: dotEnv, LoggerPro, DMVC profiler.
-// Call Boot once, before any LogI/LogW/LogE call.
-
 interface
 
 procedure Boot;
@@ -68,7 +65,7 @@ end;
 
 procedure ConfigProfiler;
 begin
-{$IF CompilerVersion >= 34} //SYDNEY+
+{$IF CompilerVersion >= 34}
   if dotEnv.Env('dmvc.profiler.enabled', False) then
   begin
     Profiler.ProfileLogger := Log;

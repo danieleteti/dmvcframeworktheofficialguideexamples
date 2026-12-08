@@ -15,16 +15,10 @@ uses
   RecordsU;
 
 type
-  /// <summary>
-  /// Demonstrates ALL supported return types for Functional Actions.
-  /// Each action shows a different return type that the framework
-  /// automatically serializes and manages.
-  /// </summary>
   [MVCDoc('Demonstrates all Functional Action return types')]
   [MVCPath('/api')]
   TFunctionalActionsController = class(TMVCController)
   public
-    { === SIMPLE TYPES === }
 
     [MVCDoc('Returns a simple string')]
     [MVCPath('/string')]
@@ -50,8 +44,6 @@ type
     [MVCProduces(TMVCMediaType.TEXT_PLAIN)]
     function GetFloat: Double;
 
-    { === RECORD TYPES === }
-
     [MVCDoc('Returns a single record (TServerInfo)')]
     [MVCPath('/server/info')]
     [MVCHTTPMethod([httpGET])]
@@ -61,8 +53,6 @@ type
     [MVCPath('/status')]
     [MVCHTTPMethod([httpGET])]
     function GetAPIStatus: TAPIStatus;
-
-    { === ARRAY OF RECORDS === }
 
     [MVCDoc('Returns an array of customer summaries')]
     [MVCPath('/customers/summary')]
@@ -74,8 +64,6 @@ type
     [MVCHTTPMethod([httpGET])]
     function GetCategories: TArray<TProductCategory>;
 
-    { === OBJECT TYPES === }
-
     [MVCDoc('Returns a single customer object')]
     [MVCPath('/customers/($id)')]
     [MVCHTTPMethod([httpGET])]
@@ -85,8 +73,6 @@ type
     [MVCPath('/products/($id)')]
     [MVCHTTPMethod([httpGET])]
     function GetProduct(const id: Integer): TProduct;
-
-    { === TOBJECTLIST<T> TYPES === }
 
     [MVCDoc('Returns all customers')]
     [MVCPath('/customers')]
@@ -98,8 +84,6 @@ type
     [MVCHTTPMethod([httpGET])]
     function GetAllProducts: TObjectList<TProduct>;
 
-    { === TJSONOBJECT / TJSONARRAY === }
-
     [MVCDoc('Returns a custom JSON object')]
     [MVCPath('/json/object')]
     [MVCHTTPMethod([httpGET])]
@@ -110,21 +94,15 @@ type
     [MVCHTTPMethod([httpGET])]
     function GetJSONArray: TJSONArray;
 
-    { === TDATASET === }
-
     [MVCDoc('Returns data as a DataSet')]
     [MVCPath('/dataset')]
     [MVCHTTPMethod([httpGET])]
     function GetDataSet: TDataSet;
 
-    { === IMVCOBJECTDICTIONARY === }
-
     [MVCDoc('Returns multiple objects in a dictionary')]
     [MVCPath('/dashboard')]
     [MVCHTTPMethod([httpGET])]
     function GetDashboard: IMVCObjectDictionary;
-
-    { === DEPENDENCY INJECTION === }
 
     [MVCDoc('Returns customers produced by an injected service')]
     [MVCPath('/di/customers')]
@@ -132,8 +110,6 @@ type
     function GetCustomersFromService(
       [MVCInject] const CustomerService: ICustomerService
     ): TObjectList<TCustomer>;
-
-    { === IMVCRESPONSE === }
 
     [MVCDoc('Returns customer with IMVCResponse wrapper')]
     [MVCPath('/responses/customer/($id)')]
@@ -147,49 +123,59 @@ type
     function CreateCustomer(
       [MVCFromBody] const Customer: TCustomer
     ): IMVCResponse;
+
+    [MVCPath('/health')]
+    [MVCHTTPMethod([httpGET])]
+    [MVCProduces(TMVCMediaType.TEXT_PLAIN)]
+    function GetHealth: IMVCResponse;
+
+    [MVCPath('/banner/escaped')]
+    [MVCHTTPMethod([httpGET])]
+    [MVCProduces(TMVCMediaType.TEXT_HTML)]
+    function GetBannerEscaped: IMVCResponse;
+
+    [MVCPath('/banner')]
+    [MVCHTTPMethod([httpGET])]
+    [MVCProduces(TMVCMediaType.TEXT_HTML)]
+    function GetBanner: String;
+
+    [MVCPath('/health/details')]
+    [MVCHTTPMethod([httpGET])]
+    [MVCProduces(TMVCMediaType.TEXT_PLAIN)]
+    function GetHealthDetails: IMVCResponse;
   end;
 
 implementation
 
 uses
   System.SysUtils,
+  System.IOUtils,
   System.DateUtils;
-
-{ TFunctionalActionsController }
-
-{ === SIMPLE TYPES === }
 
 function TFunctionalActionsController.GetString: String;
 begin
-  // The framework automatically sets Content-Type to text/plain
   Result := 'Hello from Functional Actions!';
 end;
 
 function TFunctionalActionsController.GetInteger: Integer;
 begin
-  // Returns the customer count as plain text
   Result := 4;
 end;
 
 function TFunctionalActionsController.GetBoolean: Boolean;
 begin
-  // Returns true/false as plain text
   Result := True;
 end;
 
 function TFunctionalActionsController.GetFloat: Double;
 begin
-  // Returns a floating point value
   Result := 3.14159265358979;
 end;
 
-{ === RECORD TYPES === }
-
 function TFunctionalActionsController.GetServerInfo: TServerInfo;
 begin
-  // Records are serialized to JSON automatically
   Result.Version := '3.5.0-silicon';
-  Result.Uptime := 3600; // seconds
+  Result.Uptime := 3600;
   Result.ActiveConnections := 42;
   Result.ServerName := 'FunctionalActionsDemo';
 end;
@@ -201,8 +187,6 @@ begin
   Result.Timestamp := Now;
   Result.RequestID := TGUID.NewGuid.ToString;
 end;
-
-{ === ARRAY OF RECORDS === }
 
 function TFunctionalActionsController.GetCustomerSummaries: TArray<TCustomerSummary>;
 begin
@@ -244,11 +228,8 @@ begin
   Result[2].Description := 'Servers and workstations';
 end;
 
-{ === OBJECT TYPES === }
-
 function TFunctionalActionsController.GetCustomer(const id: Integer): TCustomer;
 begin
-  // Framework takes ownership and frees the object after serialization
   if (id < 1) or (id > 4) then
     Exit(nil);
 
@@ -308,13 +289,10 @@ begin
   end;
 end;
 
-{ === TOBJECTLIST<T> TYPES === }
-
 function TFunctionalActionsController.GetAllCustomers: TObjectList<TCustomer>;
 var
   lCustomer: TCustomer;
 begin
-  // Framework serializes the list and frees both list and objects
   Result := TObjectList<TCustomer>.Create(True);
 
   lCustomer := TCustomer.Create;
@@ -381,11 +359,8 @@ begin
   Result.Add(lProduct);
 end;
 
-{ === TJSONOBJECT / TJSONARRAY === }
-
 function TFunctionalActionsController.GetJSONObject: TJSONObject;
 begin
-  // When you need custom JSON structure not matching any class
   Result := TJSONObject.Create;
   Result.AddPair('framework', 'DMVCFramework');
   Result.AddPair('version', '3.5.0-silicon');
@@ -415,13 +390,10 @@ begin
   );
 end;
 
-{ === TDATASET === }
-
 function TFunctionalActionsController.GetDataSet: TDataSet;
 var
   lMemTable: TFDMemTable;
 begin
-  // Create an in-memory dataset
   lMemTable := TFDMemTable.Create(nil);
   lMemTable.FieldDefs.Add('ID', ftInteger);
   lMemTable.FieldDefs.Add('Name', ftString, 100);
@@ -432,32 +404,21 @@ begin
   lMemTable.AppendRecord([2, 'Peter Parker', 'peter@dailybugle.com']);
   lMemTable.AppendRecord([3, 'Bruce Wayne', 'bruce@wayneenterprises.com']);
 
-  // Framework serializes as JSON array and frees the dataset
   Result := lMemTable;
 end;
 
-{ === IMVCOBJECTDICTIONARY === }
-
 function TFunctionalActionsController.GetDashboard: IMVCObjectDictionary;
 begin
-  // ObjectDict allows returning multiple named objects in one response
   Result := ObjectDict()
     .Add('customers', GetAllCustomers)
     .Add('products', GetAllProducts);
 end;
 
-{ === DEPENDENCY INJECTION === }
-
 function TFunctionalActionsController.GetCustomersFromService(
   const CustomerService: ICustomerService): TObjectList<TCustomer>;
 begin
-  // The container resolves ICustomerService and passes it in.
-  // We just return what the service produces: the framework
-  // serializes the list and frees it for us.
   Result := CustomerService.GetAll;
 end;
-
-{ === IMVCRESPONSE === }
 
 function TFunctionalActionsController.GetCustomerWithResponse(
   const id: Integer): IMVCResponse;
@@ -480,11 +441,35 @@ begin
   if Customer.Email.IsEmpty then
     Exit(BadRequestResponse('Email is required'));
 
-  // In a real app, you would save to database here
   Customer.ID := Random(1000) + 100;
 
-  // Return 201 Created with Location header
-  Result := CreatedResponse('/api/customers/' + Customer.ID.ToString);
+  Result := CreatedResponse('/api/customers/' + Customer.ID.ToString,
+    Customer);
+end;
+
+function TFunctionalActionsController.GetHealth: IMVCResponse;
+begin
+  if TFile.Exists(TPath.Combine(AppPath, 'maintenance.flag')) then
+    Result := StatusResponse(HTTP_STATUS.ServiceUnavailable,
+      'DRAINING: maintenance in progress')
+  else
+    Result := OKResponse('OK');
+end;
+
+function TFunctionalActionsController.GetBannerEscaped: IMVCResponse;
+begin
+  Result := OKResponse('<b>Library closed on Monday</b>');
+end;
+
+function TFunctionalActionsController.GetBanner: String;
+begin
+  Result := '<b>Library closed on Monday</b>';
+end;
+
+function TFunctionalActionsController.GetHealthDetails: IMVCResponse;
+begin
+  Result := OKResponse(TCustomer.Create(1, 'Daniele Teti',
+    'daniele@example.com', 'Rome'));
 end;
 
 end.

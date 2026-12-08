@@ -10,10 +10,6 @@
 
 unit Controllers.AuthU;
 
-// A tiny protected controller that reports the identity carried by the
-// current token. It proves that, past the JWT middleware, the action
-// can read the authenticated user's name and roles from the context.
-
 interface
 
 uses
@@ -35,8 +31,6 @@ type
   [MVCPath('/api')]
   TAuthController = class(TMVCController)
   public
-    // Returns the username and roles of the current token. The result
-    // object is auto-rendered and auto-freed by the framework.
     [MVCPath('/whoami')]
     [MVCHTTPMethod([httpGET])]
     function WhoAmI: TWhoAmI;

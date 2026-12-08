@@ -22,20 +22,15 @@ implementation
 uses
   Controllers.BooksU,
   MVCFramework.Commons,
-  MVCFramework.Middleware.CORS,
-  MVCFramework.Middleware.Compression,
+  MVCFramework.Filters,
   System.SysUtils;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // Controllers
   AEngine.AddController(TBooksController);
-  // Controllers - END
 
-  // Middleware
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  AEngine.AddMiddleware(TMVCCORSMiddleware.Create);
-  // Middleware - END
+  AEngine.Use(CORSHTTPFilter());
+  AEngine.Use(CompressionHTTPFilter());
 end;
 
 end.

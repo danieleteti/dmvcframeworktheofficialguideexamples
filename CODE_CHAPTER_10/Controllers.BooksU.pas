@@ -23,29 +23,24 @@ type
   [MVCPath('/api/books')]
   TBooksController = class(TMVCController)
   public
-    // List, returned as a TObjectList<TBook>
     [MVCPath]
     [MVCHTTPMethod([httpGET])]
     function GetBooks: TObjectList<TBook>;
 
-    // Read one, returned as an entity joined with its author
     [MVCPath('/($ID)')]
     [MVCHTTPMethod([httpGET])]
     function GetBookByID(const ID: Integer): TBookAndAuthor;
 
-    // Create, the body is validated before the action runs
     [MVCPath]
     [MVCHTTPMethod([httpPOST])]
     function CreateBook(
       [MVCFromBody] const Book: TBook): IMVCResponse;
 
-    // Update, the body is validated before the action runs
     [MVCPath('/($ID)')]
     [MVCHTTPMethod([httpPUT])]
     function UpdateBookByID(const ID: Integer;
       [MVCFromBody] const Book: TBook): IMVCResponse;
 
-    // Delete
     [MVCPath('/($ID)')]
     [MVCHTTPMethod([httpDELETE])]
     function DeleteBookByID(const ID: Integer): IMVCResponse;
@@ -67,7 +62,6 @@ begin
   begin
     lRQL := 'sort(+title)';
   end;
-  // The list is auto-rendered and auto-freed by the framework.
   Result := TMVCActiveRecord.SelectRQL<TBook>(lRQL, 100);
 end;
 
@@ -88,7 +82,6 @@ end;
 function TBooksController.CreateBook(
   [MVCFromBody] const Book: TBook): IMVCResponse;
 begin
-  // We only get here when Book is valid (HTTP 422 otherwise).
   Book.Insert;
   LogI('Created book ' + Book.ID.ToString);
   Result := CreatedResponse('/api/books/' + Book.ID.ToString,
@@ -98,7 +91,6 @@ end;
 function TBooksController.UpdateBookByID(const ID: Integer;
   [MVCFromBody] const Book: TBook): IMVCResponse;
 begin
-  // The id always comes from the URL, never from the body.
   Book.ID := ID;
   Book.Update;
   Result := NoContentResponse;

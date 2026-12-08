@@ -19,18 +19,14 @@ uses
   MVCFramework.Commons;
 
 type
-  // The single point of trust for the whole API. The JWT (and Basic, and
-  // cookie) middleware call these three hooks to decide who may call what.
   TAppAuthentication = class(TInterfacedObject,
     IMVCAuthenticationHandler)
   protected
-    // Is this action protected, or open to anonymous callers?
     procedure OnRequest(
       const AContext: TWebContext;
       const ControllerQualifiedClassName: string;
       const ActionName: string;
       var AuthenticationRequired: Boolean);
-    // Are these credentials valid? If so, fill the user's roles.
     procedure OnAuthentication(
       const AContext: TWebContext;
       const UserName: string;
@@ -38,7 +34,6 @@ type
       UserRoles: TList<string>;
       var IsValid: Boolean;
       const SessionData: TSessionData);
-    // Given the roles, may this user run this specific action?
     procedure OnAuthorization(
       const AContext: TWebContext;
       UserRoles: TList<string>;
@@ -47,13 +42,62 @@ type
       var IsAuthorized: Boolean);
   end;
 
+  TSchemeAuthentication = class(TAppAuthentication,
+    IMVCAuthenticationHandler)
+  private
+    fForBasic: Boolean;
+  protected
+    procedure OnRequest(
+      const AContext: TWebContext;
+      const ControllerQualifiedClassName: string;
+      const ActionName: string;
+      var AuthenticationRequired: Boolean);
+  public
+    constructor Create(const AForBasic: Boolean);
+  end;
+
+function CSRFSecret: string;
+function CSRFSessionId(AContext: TWebContext): string;
+
 implementation
 
 uses
   MVCFramework.Logger,
+  MVCFramework.DotEnv,
   UsersU;
 
-{ TAppAuthentication }
+function CSRFSecret: string;
+begin
+  Result := dotEnv.Env('csrf.secret',
+    'another-secret-for-the-csrf-token-change-it');
+end;
+
+function CSRFSessionId(AContext: TWebContext): string;
+begin
+  Result := AContext.Request.Cookie('jwt_token');
+end;
+
+constructor TSchemeAuthentication.Create(const AForBasic: Boolean);
+begin
+  inherited Create;
+  fForBasic := AForBasic;
+end;
+
+procedure TSchemeAuthentication.OnRequest(
+  const AContext: TWebContext;
+  const ControllerQualifiedClassName: string;
+  const ActionName: string;
+  var AuthenticationRequired: Boolean);
+var
+  lIsBasic: Boolean;
+begin
+  inherited OnRequest(AContext, ControllerQualifiedClassName,
+    ActionName, AuthenticationRequired);
+  lIsBasic := AContext.Request.Headers['Authorization']
+    .StartsWith('Basic ', True);
+  if lIsBasic <> fForBasic then
+    AuthenticationRequired := False;
+end;
 
 procedure TAppAuthentication.OnRequest(
   const AContext: TWebContext;
@@ -61,8 +105,6 @@ procedure TAppAuthentication.OnRequest(
   const ActionName: string;
   var AuthenticationRequired: Boolean);
 begin
-  // Everything under TSecureController needs a valid identity. The Home
-  // controller stays public so the reader can hit it without a token.
   AuthenticationRequired :=
     ControllerQualifiedClassName.EndsWith('.TSecureController');
 end;
@@ -78,13 +120,11 @@ var
   lRoles: TArray<string>;
   lRole: string;
 begin
-  // Delegate to the user store: PBKDF2-verify the password, load roles.
   IsValid := Users.TryAuthenticate(UserName, Password, lRoles);
   if IsValid then
   begin
     for lRole in lRoles do
       UserRoles.Add(lRole);
-    // 'username' is reserved by the JWT layer; use a custom claim name.
     SessionData.AddOrSetValue('display_name', UserName);
     LogI('Authentication OK for ' + UserName);
   end
@@ -102,8 +142,6 @@ procedure TAppAuthentication.OnAuthorization(
   const ActionName: string;
   var IsAuthorized: Boolean);
 begin
-  // GetAdminArea is gated behind the 'admin' role. Every other secure
-  // action is open to any authenticated user.
   if ActionName = 'GetAdminArea' then
     IsAuthorized := UserRoles.Contains('admin')
   else

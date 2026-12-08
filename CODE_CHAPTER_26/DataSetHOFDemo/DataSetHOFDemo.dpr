@@ -37,8 +37,6 @@ begin
   lTotalCopies := 0;
   Books.First;
 
-  // HigherOrder.ForEachRecord advances the dataset for us and
-  // hands each row to the closure. No manual First/Next/Eof loop.
   HigherOrder.ForEachRecord(Books,
     procedure(const Row: TDataSet)
     begin
@@ -62,9 +60,6 @@ begin
   Writeln;
   Writeln('=== Project rows, then Map and Filter the array ===');
 
-  // First project the "title" column into a plain string array,
-  // reusing ForEachRecord. ForEachRecord starts from the current
-  // row, so rewind to the top before walking again.
   lTitles := [];
   Books.First;
   HigherOrder.ForEachRecord(Books,
@@ -73,7 +68,6 @@ begin
       lTitles := lTitles + [Row.FieldByName('title').AsString];
     end);
 
-  // Map: transform every title to upper case.
   lUpper := HigherOrder.Map<string>(lTitles,
     function(const Item: string): string
     begin
@@ -84,7 +78,6 @@ begin
   for S in lUpper do
     Writeln('  ', S);
 
-  // Filter: keep only the long titles.
   lLong := HigherOrder.Filter<string>(lTitles,
     function(const Item: string): Boolean
     begin

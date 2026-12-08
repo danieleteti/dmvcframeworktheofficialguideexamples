@@ -13,9 +13,6 @@ unit EntitiesU;
 interface
 
 type
-  // A plain Delphi class. A JSON-RPC method can return one of these
-  // directly: the framework serializes any TObject descendant as a
-  // JSON object in the "result" member.
   THero = class
   private
     fAlias: String;

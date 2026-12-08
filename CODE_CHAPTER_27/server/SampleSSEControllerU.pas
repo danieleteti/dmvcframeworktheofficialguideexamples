@@ -19,9 +19,6 @@ uses
   MVCFramework.SSE;
 
 type
-  // A minimal Server-Sent Events endpoint. Every interval it pushes a
-  // "tick" event carrying an incrementing counter. The SSE client in the
-  // demo and the tests subscribe to /api/ticks and receive these events.
   [MVCPath('/api/ticks')]
   TTicksSSEController = class(TMVCSSEController)
   protected
@@ -34,8 +31,6 @@ implementation
 
 uses
   System.SysUtils;
-
-{ TTicksSSEController }
 
 function TTicksSSEController.Interval: Integer;
 begin

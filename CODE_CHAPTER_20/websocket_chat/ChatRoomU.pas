@@ -10,11 +10,6 @@
 
 unit ChatRoomU;
 
-// A small, thread-safe shared state for the chat. The WebSocket
-// server calls these methods from several connection threads at
-// once, so every access to the underlying list is guarded by a
-// critical section.
-
 interface
 
 uses
@@ -33,10 +28,8 @@ type
     constructor Create(AMaxHistory: Integer = 50);
     destructor Destroy; override;
 
-    // Append a line to the rolling history.
     procedure Add(const ALine: string);
 
-    // Return a snapshot copy of the current history.
     function Snapshot: TArray<string>;
   end;
 

@@ -1,0 +1,12 @@
+{{if has_more}}
+<li class="list-group-item text-center text-secondary"
+    id="todo-sentinel"
+    hx-get="/web/todos?filter={{:filter}}&q={{:q|urlencode}}&page={{:next_page}}"
+    hx-trigger="revealed"
+    hx-target="#todo-sentinel"
+    hx-swap="outerHTML">
+  <span class="spinner-border spinner-border-sm me-2"
+    role="status" aria-hidden="true"></span>
+  Loading more...
+</li>
+{{endif}}

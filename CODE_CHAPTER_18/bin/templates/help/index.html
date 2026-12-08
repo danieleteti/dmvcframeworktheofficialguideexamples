@@ -1,0 +1,14 @@
+{{extends "../baselayout.html"}}
+
+{{block "title"}}Help{{endblock}}
+
+{{block "body"}}
+  <div class="hero">
+    <h1>Help</h1>
+    <p class="lead mb-0">
+      <a href="/web/help?topic=layouts">Layouts</a> &middot;
+      <a href="/web/help?topic=macros">Macros</a>
+    </p>
+  </div>
+  {{include @("topics/" + topic + ".html")}}
+{{endblock}}

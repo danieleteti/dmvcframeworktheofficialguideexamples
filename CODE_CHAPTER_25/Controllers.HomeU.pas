@@ -16,6 +16,11 @@ uses
   MVCFramework, MVCFramework.Commons, MVCFramework.Serializer.Commons, System.Generics.Collections;
 
 type
+  TClientAddress = record
+    ClientIp: String;
+    PeerIp: String;
+  end;
+
   [MVCPath('/api')]
   THomeController = class(TMVCController)
   public
@@ -27,14 +32,19 @@ type
     [MVCHTTPMethod([httpGET])]
     [MVCProduces(TMVCMediaType.TEXT_PLAIN)]
     function GetReversedString(const Value: String): String;
-
+    [MVCPath('/client-address')]
+    [MVCHTTPMethod([httpGET])]
+    function GetClientAddress: TClientAddress;
+    [MVCPath('/discount')]
+    [MVCHTTPMethod([httpGET])]
+    [MVCProduces(TMVCMediaType.TEXT_PLAIN)]
+    function GetDiscount: String;
   end;
 
 implementation
 
 uses
   System.StrUtils, System.SysUtils, MVCFramework.Logger;
-
 
 function THomeController.Index: String;
 begin
@@ -45,6 +55,18 @@ end;
 function THomeController.GetReversedString(const Value: String): String;
 begin
   Result := System.StrUtils.ReverseString(Value.Trim);
+end;
+
+function THomeController.GetClientAddress: TClientAddress;
+begin
+  Result.ClientIp := Context.Request.ClientIp;
+  Result.PeerIp := Context.Request.PeerIp;
+end;
+
+function THomeController.GetDiscount: String;
+begin
+  Result := Context.Request.QueryStringParam('percent').ToInteger.ToString
+    + '% off';
 end;
 
 end.

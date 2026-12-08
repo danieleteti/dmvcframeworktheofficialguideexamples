@@ -31,6 +31,14 @@ type
     constructor Create; overload;
   end;
 
+  [MVCNameCase(ncCamelCase)]
+  TPersonSearch = class
+  private
+    fLastName: String;
+  public
+    property LastName: String read fLastName write fLastName;
+  end;
+
 implementation
 
 constructor TPerson.Create(const AID: Integer;

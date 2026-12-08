@@ -50,7 +50,7 @@ begin
       Config[TMVCConfigKey.AllowUnhandledAction] :=
         dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
       Config[TMVCConfigKey.LoadSystemControllers] :=
-        dotEnv.Env('dmvc.load_system_controllers', 'true');
+        dotEnv.Env('dmvc.load_system_controllers', 'false');
       Config[TMVCConfigKey.DefaultViewFileExtension] :=
         dotEnv.Env('dmvc.default.view_file_extension', 'html');
       Config[TMVCConfigKey.ViewPath] :=
@@ -80,10 +80,9 @@ begin
 end;
 
 begin
-  // ReportMemoryLeaksOnShutdown := True;
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
 

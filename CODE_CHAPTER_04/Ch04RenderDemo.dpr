@@ -24,10 +24,12 @@ uses
   MVCFramework.Server.Intf,
   MVCFramework.Server.Factory,
   MVCFramework.Container,
+  JsonDataObjects,
   Controller.RendersU in 'Controller.RendersU.pas',
   EntitiesU in 'EntitiesU.pas',
   BootConfigU in 'BootConfigU.pas',
-  EngineConfigU in 'EngineConfigU.pas';
+  EngineConfigU in 'EngineConfigU.pas',
+  AgentRangeU in 'AgentRangeU.pas';
 
 {$R *.res}
 
@@ -80,7 +82,8 @@ begin
   IsMultiThread := True;
 
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; must run before any LogI call
+  JsonMaxNestingDepth := 1000;
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
 

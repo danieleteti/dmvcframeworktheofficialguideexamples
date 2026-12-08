@@ -6,10 +6,6 @@ uses
   MVCFramework.Serializer.Commons;
 
 type
-  /// <summary>
-  /// Customer entity class demonstrating object serialization
-  /// with Functional Actions. MVCNameCase controls JSON naming.
-  /// </summary>
   [MVCNameCase(ncLowerCase)]
   TCustomer = class
   private
@@ -29,9 +25,6 @@ type
     property Active: Boolean read FActive write FActive;
   end;
 
-  /// <summary>
-  /// Product entity class for demonstrating TObjectList&lt;T&gt;.
-  /// </summary>
   [MVCNameCase(ncLowerCase)]
   TProduct = class
   private
@@ -50,8 +43,6 @@ type
   end;
 
 implementation
-
-{ TCustomer }
 
 constructor TCustomer.Create;
 begin

@@ -1,0 +1,11 @@
+{{extends "../baselayout.html"}}
+{{import "../lib/forms_bootstrap5.tpro" as f}}
+
+{{block "title"}}Propose a hero{{endblock}}
+
+{{block "body"}}
+  {{call f.form("/web/proposals/new")}}
+  {{>f.auto(formModel)}}
+  {{>f.submit("Send proposal")}}
+  {{endcall}}
+{{endblock}}

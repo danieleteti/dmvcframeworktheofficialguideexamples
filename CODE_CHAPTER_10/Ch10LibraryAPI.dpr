@@ -28,7 +28,8 @@ uses
   DTOsU in 'DTOsU.pas',
   ConnectionU in 'ConnectionU.pas',
   BootConfigU in 'BootConfigU.pas',
-  EngineConfigU in 'EngineConfigU.pas';
+  EngineConfigU in 'EngineConfigU.pas',
+  AuthorsProcessorU in 'AuthorsProcessorU.pas';
 
 {$R *.res}
 
@@ -49,7 +50,7 @@ begin
       Config[TMVCConfigKey.AllowUnhandledAction] :=
         dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
       Config[TMVCConfigKey.LoadSystemControllers] :=
-        dotEnv.Env('dmvc.load_system_controllers', 'true');
+        dotEnv.Env('dmvc.load_system_controllers', 'false');
       Config[TMVCConfigKey.MaxEntitiesRecordCount] :=
         dotEnv.Env('dmvc.max_entities_record_count',
         IntToStr(TMVCConstants.MAX_RECORD_COUNT));
@@ -74,14 +75,13 @@ begin
 end;
 
 begin
-  // ReportMemoryLeaksOnShutdown := True;
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
   try
-    CreatePostgresConnectionDef; // register the FireDAC PG conn def
+    CreatePostgresConnectionDef;
     RunServer(dotEnv.Env('dmvc.server.port', 8090));
   except
     on E: Exception do

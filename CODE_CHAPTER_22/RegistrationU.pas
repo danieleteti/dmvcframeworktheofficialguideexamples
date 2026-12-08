@@ -15,7 +15,7 @@ interface
 uses
   MVCFramework.Container;
 
-procedure RegisterServices(Container: IMVCServiceContainer);
+procedure RegisterServices(AContainer: IMVCServiceContainer);
 
 implementation
 
@@ -24,17 +24,14 @@ uses
   RepositoryU,
   EntitiesU;
 
-procedure RegisterServices(Container: IMVCServiceContainer);
+procedure RegisterServices(AContainer: IMVCServiceContainer);
 begin
-  // The base, generic repository for TProduct. One registration
-  // gives every controller a ready-to-inject IMVCRepository<TProduct>.
-  Container.RegisterType(
+  AContainer.RegisterType(
     TMVCRepository<TProduct>,
     IMVCRepository<TProduct>,
     TRegistrationType.SingletonPerRequest);
 
-  // The custom repository, registered behind its own interface.
-  Container.RegisterType(
+  AContainer.RegisterType(
     TProductRepository,
     IProductRepository,
     TRegistrationType.SingletonPerRequest);

@@ -19,9 +19,6 @@ uses
   ServicesU;
 
 type
-  // A mock that implements the SAME interface as the real
-  // service, but returns fixed, predictable data and never
-  // touches a database or network.
   TMockCustomerService = class(TInterfacedObject, ICustomerService)
   protected
     function GetAll: TObjectList<TCustomer>;
@@ -44,8 +41,6 @@ implementation
 uses
   MVCFramework.Container;
 
-{ TMockCustomerService }
-
 function TMockCustomerService.GetAll: TObjectList<TCustomer>;
 begin
   Result := TObjectList<TCustomer>.Create(True);
@@ -58,12 +53,8 @@ begin
   Result := TCustomer.Create(ID, 'Steve Rogers', 'Brooklyn');
 end;
 
-{ TInjectionTests }
-
 procedure TInjectionTests.MockServiceIsResolvedInsteadOfTheRealOne;
 begin
-  // Build a throwaway container that registers the MOCK against
-  // ICustomerService. No real service, no server, no database.
   var lContainer := NewMVCServiceContainer;
   lContainer.RegisterType(TMockCustomerService, ICustomerService,
     TRegistrationType.Transient);
@@ -90,7 +81,6 @@ begin
     TRegistrationType.Singleton);
   lContainer.Build;
 
-  // Two separate "requests" must see the SAME instance.
   var lResolver1 := NewServiceContainerResolver(lContainer);
   var lClock1 := lResolver1.Resolve(TypeInfo(IClockService))
     as IClockService;

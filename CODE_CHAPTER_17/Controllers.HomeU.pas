@@ -16,8 +16,6 @@ uses
   MVCFramework, MVCFramework.Commons, MVCFramework.Swagger.Commons;
 
 type
-  // This controller is intentionally hidden from the generated
-  // documentation with MVCSwagIgnorePath.
   [MVCSwagIgnorePath]
   [MVCPath('/home')]
   THomeController = class(TMVCController)
@@ -36,7 +34,7 @@ uses
 function THomeController.Index: String;
 begin
   Result :=
-    '<p>Ch16 Swagger Demo. The interactive documentation is ' +
+    '<p>Ch17 Swagger Demo. The interactive documentation is ' +
     'at <a href="/swagger/index.html">/swagger</a>.</p>' +
     '<p><small>dmvcframework-' + DMVCFRAMEWORK_VERSION +
     '</small></p>';

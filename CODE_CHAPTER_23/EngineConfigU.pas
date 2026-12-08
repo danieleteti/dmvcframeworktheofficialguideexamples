@@ -7,11 +7,6 @@
 // https://github.com/danieleteti/delphimvcframework
 //
 // ***************************************************************************
-//
-// Shared engine configuration for Chapter 23. ConfigureEngine adds the
-// SAME controller regardless of which server backend is wired up around
-// the engine. WebBroker calls this through a TMVCEngineConfigProc; the
-// other variants call it directly with their own engine instance.
 
 unit EngineConfigU;
 

@@ -10,15 +10,12 @@
 
 unit DTOsU;
 
-// A master-detail Data Transfer Object: a single checkout for one
-// customer, carrying the list of lendings to open in one request.
-
 interface
 
 uses
   System.Generics.Collections,
-  MVCFramework.Validators, // MVCRequired
-  MVCFramework.Serializer.Commons, // MVCListOf, MVCNameCase
+  MVCFramework.Validators,
+  MVCFramework.Serializer.Commons,
   MVCFramework.Nullables,
   EntitiesU;
 
@@ -41,8 +38,6 @@ type
   end;
 
 implementation
-
-{ TCheckout }
 
 constructor TCheckout.Create;
 begin

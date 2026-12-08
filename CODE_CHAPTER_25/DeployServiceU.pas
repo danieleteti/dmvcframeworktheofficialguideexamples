@@ -10,14 +10,6 @@
 
 unit DeployServiceU;
 
-// A Windows Service that hosts the very same engine as DeployDemo.dpr.
-//
-// The difference is the lifecycle. A console server calls RunAndWait, which
-// blocks the main thread until a termination signal arrives. A service has no
-// blocking main loop: the Service Control Manager drives it through OnStart
-// and OnStop. So here we call Listen (start, return immediately) in OnStart
-// and Stop in OnStop. The engine is owned by the service and freed last.
-
 interface
 
 uses
@@ -32,8 +24,8 @@ type
     procedure ServiceStop(Sender: TService; var Stopped: Boolean);
     procedure ServiceShutdown(Sender: TService);
   private
-    FEngine: TMVCEngine;
-    FServer: IMVCServer;
+    fEngine: TMVCEngine;
+    fServer: IMVCServer;
     procedure StartEngine;
     procedure StopEngine;
   public
@@ -69,11 +61,11 @@ end;
 
 procedure TDeployService.StartEngine;
 var
-  LPort: Integer;
+  lPort: Integer;
 begin
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger, before any LogI call
+  Boot;
 
   LogI('** DeployService starting ** build ' +
     DMVCFRAMEWORK_VERSION);
@@ -81,33 +73,31 @@ begin
   RegisterServices(DefaultMVCServiceContainer);
   DefaultMVCServiceContainer.Build;
 
-  FEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  fEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      Config[TMVCConfigKey.ServerName] :=
+      AConfig[TMVCConfigKey.ServerName] :=
         dotEnv.Env('dmvc.server.name', 'DeployService');
-      Config[TMVCConfigKey.ExposeServerSignature] := 'false';
+      AConfig[TMVCConfigKey.ExposeServerSignature] := 'false';
+      AConfig[TMVCConfigKey.ExposeXPoweredBy] := 'false';
     end);
-  ConfigureEngine(FEngine);
+  ConfigureEngine(fEngine);
 
-  FServer := TMVCServerFactory.CreateIndyDirect(FEngine);
-  LPort := dotEnv.Env('dmvc.server.port', 8123);
-  // Listen starts the server and returns at once. Unlike a
-  // console host we never call RunAndWait: the SCM owns the
-  // lifecycle and would otherwise be blocked.
-  FServer.Listen(LPort);
-  LogI('DeployService listening on port ' + LPort.ToString);
+  fServer := TMVCServerFactory.CreateIndyDirect(fEngine);
+  lPort := dotEnv.Env('dmvc.server.port', 8123);
+  fServer.Listen(lPort);
+  LogI('DeployService listening on port ' + lPort.ToString);
 end;
 
 procedure TDeployService.StopEngine;
 begin
-  if Assigned(FServer) then
+  if Assigned(fServer) then
   begin
     LogI('DeployService stopping.');
-    FServer.Stop;
-    FServer := nil;
+    fServer.Stop;
+    fServer := nil;
   end;
-  FreeAndNil(FEngine);
+  FreeAndNil(fEngine);
   LogI('DeployService stopped.');
 end;
 

@@ -9,8 +9,6 @@ uses
   MVCFramework.LRUCache;
 
 type
-  // The LRU cache owns its values and frees them on eviction
-  // and on destruction, so we wrap our payload in a small object.
   TPage = class
   private
     fBody: string;
@@ -55,24 +53,24 @@ begin
     Writeln('=== Capacity 3, fill it ===');
     GetOrLoad(lCache, 'A');
     GetOrLoad(lCache, 'B');
-    GetOrLoad(lCache, 'C'); // most recent: [C, B, A]
+    GetOrLoad(lCache, 'C');
     Writeln('Size now: ', lCache.Size);
 
     Writeln;
     Writeln('=== Touch A: it moves to the front (most recent) ===');
-    Report(lCache, 'A'); // order becomes [A, B, C]
+    Report(lCache, 'A');
 
     Writeln;
     Writeln('=== Insert D: the tail (C, least recent) is evicted ===');
-    GetOrLoad(lCache, 'D'); // [D, A, B], C dropped
+    GetOrLoad(lCache, 'D');
     Writeln('Size now: ', lCache.Size);
 
     Writeln;
     Writeln('=== Probe everything ===');
-    Report(lCache, 'A'); // recently touched, still here
-    Report(lCache, 'B'); // still here
-    Report(lCache, 'C'); // evicted
-    Report(lCache, 'D'); // just inserted
+    Report(lCache, 'A');
+    Report(lCache, 'B');
+    Report(lCache, 'C');
+    Report(lCache, 'D');
 
     Writeln;
     Writeln('Done.');

@@ -25,75 +25,66 @@ uses
   MVCFramework.Server.Factory,
   MVCFramework.Container,
   Controllers.HomeU in 'Controllers.HomeU.pas',
-  Controllers.PeopleU in 'Controllers.PeopleU.pas',
-  EntitiesU in 'EntitiesU.pas',
   ServicesU in 'ServicesU.pas',
   AuthenticationU in 'AuthenticationU.pas',
   BootConfigU in 'BootConfigU.pas',
-  EngineConfigU in 'EngineConfigU.pas';
+  EngineConfigU in 'EngineConfigU.pas',
+  Entities.BookU in 'Entities.BookU.pas',
+  Controllers.BooksU in 'Controllers.BooksU.pas';
 
 {$R *.res}
 
-procedure RunServer(aPort: Integer);
+procedure RunServer(APort: Integer);
 var
-  LEngine: TMVCEngine;
-  LServer: IMVCServer;
+  lEngine: TMVCEngine;
+  lServer: IMVCServer;
 begin
-  LEngine := TMVCEngine.Create(
-    procedure(Config: TMVCConfig)
+  lEngine := TMVCEngine.Create(
+    procedure(AConfig: TMVCConfig)
     begin
-      //default content-type
-      Config[TMVCConfigKey.DefaultContentType] := dotEnv.Env('dmvc.default.content_type', TMVCConstants.DEFAULT_CONTENT_TYPE);
-      //default content charset
-      Config[TMVCConfigKey.DefaultContentCharset] := dotEnv.Env('dmvc.default.content_charset', TMVCConstants.DEFAULT_CONTENT_CHARSET);
-      //unhandled actions are permitted?
-      Config[TMVCConfigKey.AllowUnhandledAction] := dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
-      //enables or not system controllers loading (available only from localhost requests)
-      Config[TMVCConfigKey.LoadSystemControllers] := dotEnv.Env('dmvc.load_system_controllers', 'true');
-      //default view file extension
-      Config[TMVCConfigKey.DefaultViewFileExtension] := dotEnv.Env('dmvc.default.view_file_extension', 'html');
-      //view path
-      Config[TMVCConfigKey.ViewPath] := dotEnv.Env('dmvc.view_path', TPath.Combine(AppPath, 'templates'));
-      //Max Record Count for automatic Entities CRUD
-      Config[TMVCConfigKey.MaxEntitiesRecordCount] := dotEnv.Env('dmvc.max_entities_record_count', IntToStr(TMVCConstants.MAX_RECORD_COUNT));
-      //Enable Server Signature in response
-      Config[TMVCConfigKey.ExposeServerSignature] := dotEnv.Env('dmvc.expose_server_signature', 'false');
-      //Enable X-Powered-By Header in response
-      Config[TMVCConfigKey.ExposeXPoweredBy] := dotEnv.Env('dmvc.expose_x_powered_by', 'true');
-      // Max request size in bytes
-      Config[TMVCConfigKey.MaxRequestSize] := dotEnv.Env('dmvc.max_request_size', IntToStr(TMVCConstants.DEFAULT_MAX_REQUEST_SIZE));
+      AConfig[TMVCConfigKey.DefaultContentType] := dotEnv.Env('dmvc.default.content_type', TMVCConstants.DEFAULT_CONTENT_TYPE);
+      AConfig[TMVCConfigKey.DefaultContentCharset] := dotEnv.Env('dmvc.default.content_charset', TMVCConstants.DEFAULT_CONTENT_CHARSET);
+      AConfig[TMVCConfigKey.AllowUnhandledAction] := dotEnv.Env('dmvc.allow_unhandled_actions', 'false');
+      AConfig[TMVCConfigKey.LoadSystemControllers] := dotEnv.Env('dmvc.load_system_controllers', 'false');
+      AConfig[TMVCConfigKey.DefaultViewFileExtension] := dotEnv.Env('dmvc.default.view_file_extension', 'html');
+      AConfig[TMVCConfigKey.ViewPath] := dotEnv.Env('dmvc.view_path', TPath.Combine(AppPath, 'templates'));
+      AConfig[TMVCConfigKey.MaxEntitiesRecordCount] := dotEnv.Env('dmvc.max_entities_record_count', IntToStr(TMVCConstants.MAX_RECORD_COUNT));
+      AConfig[TMVCConfigKey.ExposeServerSignature] := dotEnv.Env('dmvc.expose_server_signature', 'false');
+      AConfig[TMVCConfigKey.ExposeXPoweredBy] := dotEnv.Env('dmvc.expose_x_powered_by', 'false');
+      AConfig[TMVCConfigKey.MaxRequestSize] := dotEnv.Env('dmvc.max_request_size', IntToStr(TMVCConstants.DEFAULT_MAX_REQUEST_SIZE));
     end);
   try
-    ConfigureEngine(LEngine);
-    LServer := TMVCServerFactory.CreateIndyDirect(LEngine);
+    ConfigureEngine(lEngine);
+    lServer := TMVCServerFactory.CreateIndyDirect(lEngine);
     LogI('Starting on http://localhost:' + APort.ToString +
       ' (Indy Direct). Press Ctrl+C to shut down.');
-    // RunAndWait: Listen + signal wait + shutdown. For non-console hosts use Listen() + Stop().
-    LServer.RunAndWait(APort);
-    LServer := nil;
+    if dotEnv.Env('dmvc.openapi.enabled', False) then
+      LogI('API documentation (Swagger UI): http://localhost:' + APort.ToString + '/swagger/');
+    lServer.RunAndWait(APort);
+    lServer := nil;
   finally
-    LEngine.Free;
+    lEngine.Free;
   end;
 end;
 
 begin
-  { Enable ReportMemoryLeaksOnShutdown during debug }
-  // ReportMemoryLeaksOnShutdown := True;
   IsMultiThread := True;
 
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; must run before any LogI call
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
 
   try
-
     RegisterServices(DefaultMVCServiceContainer);
     DefaultMVCServiceContainer.Build;
 
     RunServer(dotEnv.Env('dmvc.server.port', 8080));
   except
     on E: Exception do
+    begin
       LogF(E.ClassName + ': ' + E.Message);
+      ExitCode := 1;
+    end;
   end;
 end.

@@ -10,9 +10,6 @@ uses
 
 begin
   try
-    // Build the configuration from the ".env" file that sits
-    // next to the executable. OnlyFile makes the demo
-    // deterministic by ignoring real OS environment variables.
     var lDotEnv := NewDotEnv
       .UseStrategy(TMVCDotEnvPriority.OnlyFile)
       .Build;
@@ -30,14 +27,20 @@ begin
 
     Writeln;
     Writeln('=== Expressions: ${...} placeholders ===');
-    // CONNECTION_STRING is built in the .env file by composing
-    // DB_HOST, DB_PORT and DB_NAME via ${...} references.
     Writeln('CONNECTION_STRING = ', lDotEnv.Env('CONNECTION_STRING'));
 
     Writeln;
     Writeln('=== Built-in variables ===');
-    // GREETING uses the built-in ${__dmvc.version__} placeholder.
     Writeln('GREETING = ', lDotEnv.Env('GREETING'));
+
+    Writeln;
+    Writeln('=== Expressions: $[...] evaluated at load time ===');
+    Writeln('DB_POOL_SIZE    = ', lDotEnv.Env('DB_POOL_SIZE', 0));
+    Writeln('TIMEOUT_SECONDS = ', lDotEnv.Env('TIMEOUT_SECONDS'));
+    Writeln('DB_DSN          = ', lDotEnv.Env('DB_DSN'));
+    Writeln('ADMIN_URL       = ', lDotEnv.Env('ADMIN_URL'));
+    Writeln('BRANCH_AS_TEXT  = ', lDotEnv.Env('BRANCH_AS_TEXT'));
+    Writeln('NEXT_BRANCH     = ', lDotEnv.Env('NEXT_BRANCH'));
 
     Writeln;
     Writeln('Done.');

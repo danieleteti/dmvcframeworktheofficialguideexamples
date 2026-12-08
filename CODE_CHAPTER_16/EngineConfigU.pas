@@ -24,27 +24,40 @@ uses
   AuthenticationU,
   JsonRpcU,
   MVCFramework.JWT,
-  MVCFramework.Middleware.JWT,
+  MVCFramework.Filters,
+  MVCFramework.Filters.Authentication,
   System.DateUtils,
   MVCFramework.Commons,
   MVCFramework.Logger,
-  MVCFramework.Middleware.CORS,
-  MVCFramework.Middleware.Compression;
+  MVCFramework.JSONRPC;
+
+procedure HeroesExceptionHandler(E: Exception; Context: TWebContext;
+  var ErrorInfo: TMVCJSONRPCExceptionErrorInfo;
+  var ExceptionHandled: Boolean);
+begin
+  if E is EHeroNotFound then
+  begin
+    ErrorInfo.Code := JSONRPC_USER_ERROR + 2;
+    ErrorInfo.Msg := E.Message;
+    ExceptionHandled := True;
+  end;
+end;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 var
-  LJWTClaimsSetup: TJWTClaimsSetup;
+  lJWTOptions: TMVCJWTAuthenticationOptions;
 begin
-  // Publish the plain object as a JSON-RPC endpoint. The delegate
-  // builds a fresh instance per request; the framework owns and
-  // frees it. The URL segment is the endpoint path.
   AEngine.PublishObject(
     function: TObject
     begin
       Result := THeroesRPC.Create;
-    end, '/jsonrpc');
+    end, '/jsonrpc', HeroesExceptionHandler);
 
-  LJWTClaimsSetup := procedure(const JWT: TJWT)
+  AEngine.Use(CompressionHTTPFilter());
+
+  lJWTOptions := TMVCJWTAuthenticationOptions.Default;
+  lJWTOptions.Handler := TAuthentication.Create;
+  lJWTOptions.ClaimsSetup := procedure(const JWT: TJWT)
     begin
       JWT.Claims.Issuer := dotEnv.Env('JWT_ISSUER',
         'Ch16JsonRpcDemo');
@@ -52,24 +65,11 @@ begin
       JWT.Claims.NotBefore := Now - OneMinute * 5;
       JWT.Claims.IssuedAt := Now;
     end;
-
-  // JWT Bearer auth: POST username & password to /login to obtain a
-  // token, then send it on JSON-RPC calls as a Bearer header.
-  AEngine.AddMiddleware(
-    UseJWTMiddleware(
-      TAuthentication.Create,
-      LJWTClaimsSetup,
-      dotEnv.Env('JWT_SECRET',
-        'change-this-secret-in-production-use-strong-key'),
-      '/login',
-      [TJWTCheckableClaim.ExpirationTime,
-       TJWTCheckableClaim.NotBefore,
-       TJWTCheckableClaim.IssuedAt],
-      300
-    )
-  );
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  AEngine.AddMiddleware(TMVCCORSMiddleware.Create);
+  lJWTOptions.Secret := dotEnv.Env('JWT_SECRET',
+    'change-this-secret-in-production-use-strong-key');
+  lJWTOptions.ClaimsToCheck := [TJWTCheckableClaim.ExpirationTime,
+    TJWTCheckableClaim.NotBefore, TJWTCheckableClaim.IssuedAt];
+  AEngine.Use(JWTAuthenticationBundle(lJWTOptions));
 end;
 
 end.

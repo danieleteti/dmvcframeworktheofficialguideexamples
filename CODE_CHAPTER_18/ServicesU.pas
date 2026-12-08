@@ -32,10 +32,20 @@ type
 
 procedure RegisterServices(Container: IMVCServiceContainer);
 
+function Teams: TList<String>;
+
 implementation
 
 uses
   System.SysUtils;
+
+var
+  gTeams: TList<String>;
+
+function Teams: TList<String>;
+begin
+  Result := gTeams;
+end;
 
 procedure RegisterServices(Container: IMVCServiceContainer);
 begin
@@ -45,19 +55,18 @@ end;
 
 function THeroesService.GetAll: TObjectList<THero>;
 begin
-  // Proper names in the book's canonical order: Bruce, Peter, Scott,
-  // Tony, Steve, Natasha, Wanda. The "Active" flag drives a conditional
-  // (highlighted row) in the heroes list template.
   Result := TObjectList<THero>.Create(True);
   Result.AddRange([
-    THero.Create(1, 'Hulk', 'Bruce Banner', 'Avengers', True),
+    THero.Create(1, 'Hulk', 'Bruce Banner', 'Avengers', True, 'founder',
+      'Strongest there is.'#10'Do not make him angry <seriously>.'),
     THero.Create(2, 'Spider-Man', 'Peter Parker', 'Avengers', True),
-    THero.Create(3, 'Ant-Man', 'Scott Lang', 'Avengers', False),
-    THero.Create(4, 'Iron Man', 'Tony Stark', 'Avengers', True),
+    THero.Create(3, 'Ant-Man', 'Scott Lang', 'Avengers', False, 'reserve'),
+    THero.Create(4, 'Iron Man', 'Tony Stark', 'Avengers', True, 'founder',
+      'Suit Mark 85.'#10'Funds the team.'),
     THero.Create(5, 'Captain America', 'Steve Rogers',
-      'Avengers', False),
+      'Avengers', False, 'reserve'),
     THero.Create(6, 'Black Widow', 'Natasha Romanoff',
-      'Avengers', True),
+      'Avengers', True, 'founder'),
     THero.Create(7, 'Scarlet Witch', 'Wanda Maximoff',
       'Avengers', True)
   ]);
@@ -75,9 +84,8 @@ begin
     begin
       if lHero.ID = ID then
       begin
-        // Clone the matched item so the caller owns a standalone object.
         Result := THero.Create(lHero.ID, lHero.Alias, lHero.RealName,
-          lHero.Team, lHero.Active);
+          lHero.Team, lHero.Active, lHero.Rank, lHero.Notes);
         Break;
       end;
     end;
@@ -85,5 +93,14 @@ begin
     lAll.Free;
   end;
 end;
+
+initialization
+
+gTeams := TList<String>.Create;
+gTeams.AddRange(['Avengers', 'Defenders', 'Fantastic Four']);
+
+finalization
+
+gTeams.Free;
 
 end.

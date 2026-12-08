@@ -10,11 +10,6 @@
 
 unit LoggerSinksU;
 
-// A custom LoggerPro appender that persists every log row to a SQLite
-// table via FireDAC. LoggerPro runs each appender on its own dedicated
-// background thread, so this appender owns a single FireDAC connection
-// for its lifetime: Setup opens it, WriteLog inserts, TearDown closes it.
-
 interface
 
 uses
@@ -43,8 +38,6 @@ type
   end;
 
 implementation
-
-{ TLoggerProSQLiteAppender }
 
 constructor TLoggerProSQLiteAppender.Create(const ADatabaseFile: string);
 begin

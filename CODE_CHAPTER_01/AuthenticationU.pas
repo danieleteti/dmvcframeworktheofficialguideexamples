@@ -19,8 +19,6 @@ uses
   MVCFramework.Commons;
 
 type
-  // JWT authentication handler. Customize OnRequest, OnAuthentication and OnAuthorization
-  // to validate credentials against your user store and enforce access rules.
   TAuthentication = class(TInterfacedObject, IMVCAuthenticationHandler)
   protected
     procedure OnRequest(
@@ -46,9 +44,8 @@ type
 implementation
 
 uses
+  MVCFramework.DotEnv,
   MVCFramework.Logger;
-
-{ TAuthentication }
 
 procedure TAuthentication.OnRequest(
   const AContext: TWebContext;
@@ -56,7 +53,6 @@ procedure TAuthentication.OnRequest(
   const ActionName: string;
   var AuthenticationRequired: Boolean);
 begin
-  // TODO: set AuthenticationRequired := True for protected resources.
   AuthenticationRequired := False;
   LogI(Format('OnRequest: %s.%s - Auth Required: %s',
     [ControllerQualifiedClassName, ActionName, BoolToStr(AuthenticationRequired, True)]));
@@ -69,29 +65,25 @@ procedure TAuthentication.OnAuthentication(
   UserRoles: TList<string>;
   var IsValid: Boolean;
   const SessionData: TSessionData);
+var
+  lExpectedUser, lExpectedPassword: string;
 begin
-  // TODO: replace with real credential validation (DB, LDAP, …). DO NOT use in production!
-  IsValid := (not UserName.IsEmpty) and UserName.Equals(Password);
+  lExpectedUser := dotEnv.Env('ADMIN_USER');
+  lExpectedPassword := dotEnv.Env('ADMIN_PASSWORD');
+  if lExpectedUser.IsEmpty or lExpectedPassword.IsEmpty then
+  begin
+    LogW('Login refused: set ADMIN_USER and ADMIN_PASSWORD in .env, or replace TAuthentication.OnAuthentication with a real user store');
+    IsValid := False;
+    UserRoles.Clear;
+    Exit;
+  end;
+  IsValid := (UserName = lExpectedUser) and (Password = lExpectedPassword);
   if IsValid then
   begin
     LogI(Format('Authentication successful for user: %s', [UserName]));
-    // TODO: load actual roles from database
-    if UserName = 'admin' then
-    begin
-      UserRoles.Add('admin');
-      UserRoles.Add('user');
-    end
-    else if UserName = 'manager' then
-    begin
-      UserRoles.Add('manager');
-      UserRoles.Add('user');
-    end
-    else
-    begin
-      UserRoles.Add('user');
-    end;
+    UserRoles.Add('admin');
+    UserRoles.Add('user');
 
-    SessionData.AddOrSetValue('username', UserName);
     SessionData.AddOrSetValue('login_time', DateTimeToStr(Now));
   end
   else
@@ -108,7 +100,6 @@ procedure TAuthentication.OnAuthorization(
   const ActionName: string;
   var IsAuthorized: Boolean);
 begin
-  // TODO: implement role-based checks. Default: allow all authenticated users.
   IsAuthorized := True;
 
   LogI(Format('OnAuthorization: %s.%s for roles [%s] - Authorized: %s',

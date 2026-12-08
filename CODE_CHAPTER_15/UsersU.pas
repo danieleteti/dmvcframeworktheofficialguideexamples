@@ -10,13 +10,6 @@
 
 unit UsersU;
 
-// The users store and the role rule for the Municipal Library.
-//
-// A user is identified by an email. The password is never stored:
-// only its salt, its iteration count and its PBKDF2 hash live in the
-// "users" table. The role is derived from the email domain: a
-// "@library.com" address is a librarian, everyone else is a member.
-
 interface
 
 uses
@@ -31,8 +24,6 @@ const
   LIBRARY_DOMAIN = '@library.com';
 
 type
-  // Read-only projection used at login time to verify a password.
-  // It maps the three hashing columns plus the email.
   [MVCNameCase(ncCamelCase)]
   [MVCTable('users')]
   [MVCEntityActions([eaRetrieve])]
@@ -51,19 +42,13 @@ type
   public
     property ID: Integer read fID write fID;
     property Email: string read fEmail write fEmail;
-    // True when PasswordToTest hashes to the stored value.
     function VerifyPassword(const PasswordToTest: string): Boolean;
-    // The role implied by the email domain.
     function Role: string;
   end;
 
-// Looks up a user by email and verifies the password. Returns the
-// list of roles when valid, or an empty list otherwise.
 function AuthenticateUser(const AEmail, APassword: string;
   ARoles: TList<string>): Boolean;
 
-// Inserts the two demo users (a librarian and a member) the first
-// time the server starts, so the login flow is reproducible.
 procedure SeedDemoUsers;
 
 implementation
@@ -74,8 +59,6 @@ uses
   MVCFramework.Logger,
   ConnectionU,
   CryptoU;
-
-{ TUserAccount }
 
 function TUserAccount.VerifyPassword(
   const PasswordToTest: string): Boolean;
@@ -98,33 +81,22 @@ function AuthenticateUser(const AEmail, APassword: string;
   ARoles: TList<string>): Boolean;
 var
   lUser: TUserAccount;
-  lConn: TFDConnection;
 begin
   Result := False;
-  // The login runs in the middleware's OnBeforeRouting, before the
-  // ActiveRecord middleware has opened the per-request connection, so
-  // we open (and release) our own connection here.
-  lConn := TFDConnection.Create(nil);
-  lConn.ConnectionDefName := CON_DEF_NAME;
-  ActiveRecordConnectionsRegistry.AddDefaultConnection(lConn, True);
+  lUser := TMVCActiveRecord.GetOneByWhere<TUserAccount>(
+    'email = ? and not deleted', [AEmail], False);
+  if lUser = nil then
+  begin
+    Exit;
+  end;
   try
-    lUser := TMVCActiveRecord.GetOneByWhere<TUserAccount>(
-      'email = ? and not deleted', [AEmail], False);
-    if lUser = nil then
+    Result := lUser.VerifyPassword(APassword);
+    if Result then
     begin
-      Exit;
-    end;
-    try
-      Result := lUser.VerifyPassword(APassword);
-      if Result then
-      begin
-        ARoles.Add(lUser.Role);
-      end;
-    finally
-      lUser.Free;
+      ARoles.Add(lUser.Role);
     end;
   finally
-    ActiveRecordConnectionsRegistry.RemoveDefaultConnection;
+    lUser.Free;
   end;
 end;
 
@@ -159,7 +131,6 @@ begin
   lConn.ConnectionDefName := CON_DEF_NAME;
   ActiveRecordConnectionsRegistry.AddDefaultConnection(lConn, True);
   try
-    // bruce@library.com is a librarian, natasha@member.org a member.
     InsertUserIfMissing('bruce@library.com', 'librarian1');
     InsertUserIfMissing('natasha@member.org', 'member1');
   finally

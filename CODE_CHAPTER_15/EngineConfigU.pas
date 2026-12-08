@@ -21,18 +21,18 @@ implementation
 
 uses
   System.SysUtils,
+  System.IOUtils,
   System.DateUtils,
   MVCFramework.Commons,
   MVCFramework.DotEnv,
   MVCFramework.Logger,
   MVCFramework.JWT,
-  MVCFramework.Middleware.JWT,
-  MVCFramework.Middleware.RateLimit,
-  MVCFramework.Middleware.Trace,
+  MVCFramework.Filters,
+  MVCFramework.Filters.Authentication,
+  MVCFramework.Filters.ActiveRecord,
+  MVCFramework.Filters.APIGuard,
   MVCFramework.ActiveRecord,
   MVCFramework.ActiveRecordController,
-  MVCFramework.Middleware.ActiveRecord,
-  MVCFramework.Middleware.Compression,
   Controllers.HomeU,
   Controllers.BooksU,
   Controllers.LendingsU,
@@ -42,9 +42,6 @@ uses
   ConnectionU,
   EntitiesU;
 
-// The claims carried by every token. The username and roles claims
-// are added by the middleware itself; here we only set the standard
-// registered claims (issuer, lifetime, validity window).
 procedure SetupClaims(const JWT: TJWT);
 begin
   JWT.Claims.Issuer := 'Municipal Library Auth';
@@ -53,90 +50,118 @@ begin
   JWT.Claims.IssuedAt := Now;
 end;
 
+var
+  gGuard: IMVCAPIGuard;
+  gRateLimitStorage: IMVCRateLimitStorage;
+
+procedure AddAPIGuard(AEngine: TMVCEngine);
+begin
+  gGuard.UseClientIp := MVCTrustProxyForwardedHeaders;
+  AEngine.Use(APIGuardHTTPFilter(gGuard));
+end;
+
 procedure AddLoginRateLimit(AEngine: TMVCEngine);
 var
-  lRateLimit: TMVCRateLimitMiddleware;
+  lOptions: TMVCRateLimitOptions;
 begin
-  // Blunt brute-force attempts on the login endpoint: at most a few
-  // attempts per client IP inside a short window. The browse and
-  // write API is excluded, so only /login (and /logout) is throttled.
-  lRateLimit := TMVCRateLimitMiddleware.Create(
-    dotEnv.Env('login.rate.limit', 5),
-    dotEnv.Env('login.rate.window_seconds', 60),
-    rlkIPAddress);
-  lRateLimit.AddExcludedPath('/api');
-  AEngine.AddMiddleware(lRateLimit);
+  lOptions := TMVCRateLimitOptions.Default;
+  lOptions.MaxRequests := dotEnv.Env('login.rate.limit', 5);
+  lOptions.WindowSeconds := dotEnv.Env('login.rate.window_seconds', 60);
+  lOptions.KeyType := rlkIPAddress;
+  lOptions.ExcludedPaths := ['/api'];
+  lOptions.Storage := gRateLimitStorage;
+  lOptions.OnExceeded :=
+    procedure(const AContext: TWebContext; const AKey: string;
+      const ALimit, AWindowSeconds: Integer)
+    begin
+      LogW(Format('AUTH rate limit exceeded for %s (%d requests per %d s)',
+        [AKey, ALimit, AWindowSeconds]));
+    end;
+  AEngine.Use(RateLimitHTTPFilter(lOptions));
+end;
+
+procedure AddJWTBearer(AEngine: TMVCEngine; const ASecret: string);
+var
+  lOptions: TMVCJWTAuthenticationOptions;
+begin
+  lOptions := TMVCJWTAuthenticationOptions.Default;
+  lOptions.Handler := TLibraryAuthHandler.Create;
+  lOptions.ClaimsSetup := SetupClaims;
+  lOptions.Secret := ASecret;
+  lOptions.ClaimsToCheck := [TJWTCheckableClaim.ExpirationTime,
+    TJWTCheckableClaim.NotBefore];
+  lOptions.OnAcceptToken := AcceptToken;
+  lOptions.OnNewJWTToBlackList := RevokeToken;
+  AEngine.Use(JWTAuthenticationBundle(lOptions));
+end;
+
+procedure AddJWTCookie(AEngine: TMVCEngine; const ASecret: string);
+var
+  lOptions: TMVCJWTCookieAuthenticationOptions;
+begin
+  lOptions := TMVCJWTCookieAuthenticationOptions.Default;
+  lOptions.Handler := TLibraryAuthHandler.Create;
+  lOptions.ClaimsSetup := SetupClaims;
+  lOptions.Secret := ASecret;
+  lOptions.ClaimsToCheck := [TJWTCheckableClaim.ExpirationTime,
+    TJWTCheckableClaim.NotBefore];
+  lOptions.Cookie.Secure := dotEnv.Env('jwt.cookie.secure', True);
+  lOptions.LoginAllowedOrigins := dotEnv.Env('login.allowed_origins', '')
+    .Split([','], TStringSplitOptions.ExcludeEmpty);
+  if Length(lOptions.LoginAllowedOrigins) = 0 then
+    raise Exception.Create('login.allowed_origins is empty: ' +
+      'list the origins of the library front end');
+  AEngine.Use(JWTCookieAuthenticationBundle(lOptions));
 end;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 var
   lSecret: string;
-  lUseCookie: Boolean;
 begin
-  // Hand-written CRUD controllers (functional actions).
   AEngine.AddController(THomeController);
   AEngine.AddController(TBooksController);
   AEngine.AddController(TLendingsController);
   AEngine.AddController(TAuthController);
 
-  // "CRUD for free": authors are exposed through the built-in
-  // TMVCActiveRecordController.
   ActiveRecordMappingRegistry.AddEntity('authors', TAuthor);
   AEngine.AddController(TMVCActiveRecordController, '/api/entities');
 
-  // Request tracing: one log line per request, for the audit trail.
-  AEngine.AddMiddleware(TMVCTraceMiddleware.Create);
+  AddAPIGuard(AEngine);
 
-  // Login rate limiting (ties to Chapter 14).
+  AEngine.Use(TraceHTTPFilter());
+
   AddLoginRateLimit(AEngine);
 
-  lSecret := dotEnv.Env('jwt.secret', 'change-me-in-production');
-  lUseCookie := dotEnv.Env('jwt.use_cookie', False);
+  AEngine.Use(SecurityHeadersHTTPFilter());
+  AEngine.Use(CompressionHTTPFilter());
 
-  if lUseCookie then
+  AEngine.Use(ActiveRecordHTTPFilter(CON_DEF_NAME, ''));
+
+  lSecret := dotEnv.Env('jwt.secret', 'change-me-in-production');
+  if dotEnv.Env('jwt.use_cookie', False) then
   begin
-    // Browser variant: the token travels in an HTTPOnly cookie that
-    // JavaScript cannot read. SetCookieSecure(False) is only for local
-    // HTTP development; in production the cookie must be Secure (see
-    // Chapter 23 for HTTPS).
     LogI('JWT mode: HTTPOnly cookie');
-    AEngine.AddMiddleware(
-      UseJWTCookieAuthentication(
-        TLibraryAuthHandler.Create,
-        SetupClaims,
-        lSecret,
-        '/login',
-        '/logout',
-        [TJWTCheckableClaim.ExpirationTime,
-         TJWTCheckableClaim.NotBefore])
-      .SetCookieSecure(False));
+    AddJWTCookie(AEngine, lSecret);
   end
   else
   begin
-    // Default variant: the token travels in the Authorization Bearer
-    // header. Best for non-browser clients (curl, Bruno, services).
     LogI('JWT mode: Authorization Bearer header');
-    AEngine.AddMiddleware(
-      UseJWTMiddleware(
-        TLibraryAuthHandler.Create,
-        SetupClaims,
-        lSecret,
-        '/login',
-        [TJWTCheckableClaim.ExpirationTime,
-         TJWTCheckableClaim.NotBefore]));
-
-    // Revocation: /logout blacklists the presented token, and every
-    // later request carrying a blacklisted token is rejected.
-    AEngine.AddMiddleware(
-      UseJWTBlackListMiddleware(AcceptToken, RevokeToken, '/logout'));
+    AddJWTBearer(AEngine, lSecret);
   end;
-
-  // The REQUIRED ActiveRecord middleware: it opens (and releases) the
-  // connection around every request.
-  AEngine.AddMiddleware(
-    TMVCActiveRecordMiddleware.Create(CON_DEF_NAME, ''));
-
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
 end;
+
+initialization
+
+gGuard := TMVCAPIGuard.Create(
+  TMVCAPIGuardFileStorage.Create(TPath.Combine(AppPath, 'blacklist.txt')));
+gGuard.AuditLog := TMVCAPIGuardFileAuditLog.Create(
+  TPath.Combine(AppPath, 'apiguard_audit.txt'));
+gGuard.BruteForce.Configure(10, 300, 3600).OnPaths(['/login']);
+gRateLimitStorage := TMVCInMemoryRateLimitStorage.Create;
+
+finalization
+
+gGuard := nil;
+gRateLimitStorage := nil;
 
 end.

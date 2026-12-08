@@ -25,7 +25,6 @@ type
     constructor Create(ID: Integer; Name, City: String);
   end;
 
-  // A small DTO that exposes the Singleton clock state.
   TClockInfo = class
   private
     fStartedAt: TDateTime;

@@ -1,0 +1,12 @@
+{{macro card(title, subtitle="")}}
+{{push "styles" once}}<style>.ui-card .card-title { letter-spacing: .02em; }</style>{{endpush}}
+<div class="card ui-card h-100">
+  <div class="card-body">
+    <h5 class="card-title">{{:title}}</h5>
+    {{if subtitle}}<h6 class="card-subtitle mb-2 text-secondary">{{:subtitle}}</h6>{{endif}}
+    {{slot}}
+  </div>
+  {{if slots.footer}}<div class="card-footer">{{slot "footer"}}</div>{{endif}}
+</div>
+{{endmacro}}
+{{macro badge(text, variant="secondary")}}<span class="badge text-bg-{{:variant}}">{{:text}}</span>{{endmacro}}

@@ -18,9 +18,6 @@ uses
   MVCFramework.Nullables;
 
 type
-  // A version field, marked with foVersion, turns on optimistic
-  // locking. DMVCFramework adds the version to the WHERE clause of
-  // every UPDATE/DELETE and increments it on success.
   [MVCNameCase(ncLowerCase)]
   [MVCTable('customers')]
   TCustomer = class(TMVCActiveRecord)

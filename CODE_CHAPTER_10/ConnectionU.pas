@@ -10,11 +10,6 @@
 
 unit ConnectionU;
 
-// Defines the FireDAC connection definition the ActiveRecord
-// middleware will hand to every request. The definition is created
-// once, programmatically, so no external FDConnectionDefs.ini is
-// needed.
-
 interface
 
 const
@@ -28,7 +23,7 @@ uses
   System.Classes,
   MVCFramework.Commons,
   FireDAC.Comp.Client,
-  FireDAC.Phys.PG,    // links the PostgreSQL FireDAC driver
+  FireDAC.Phys.PG,
   FireDAC.Phys.PGDef;
 
 procedure CreatePostgresConnectionDef;
@@ -48,7 +43,6 @@ begin
       dotEnv.Env('db.username', 'postgres'));
     lParams.Add('Password=' +
       dotEnv.Env('db.password', 'postgres'));
-    // PostgreSQL stores GUIDs big-endian (RSP-19755)
     lParams.Add('GUIDEndian=Big');
     lParams.Add('Pooled=True');
     lParams.Add('POOL_MaximumItems=50');

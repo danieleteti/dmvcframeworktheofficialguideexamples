@@ -24,7 +24,6 @@ uses
   MVCFramework.Server.Intf,
   MVCFramework.Server.Factory,
   MVCFramework.Container,
-  MVCFramework.Crypt.Utils,
   Controllers.HomeU in 'Controllers.HomeU.pas',
   Controllers.SecureU in 'Controllers.SecureU.pas',
   UsersU in 'UsersU.pas',
@@ -76,10 +75,7 @@ end;
 begin
   IsMultiThread := True;
   MVCSerializeNulls := True;
-  Boot; // dotEnv + logger + profiler; must run before any LogI call
-
-  // PBKDF2 password hashing needs OpenSSL loaded once at startup.
-  MVCCryptInit;
+  Boot;
 
   LogI('** DMVCFramework Server ** build ' + DMVCFRAMEWORK_VERSION);
   try

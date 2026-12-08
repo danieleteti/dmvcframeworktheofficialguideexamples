@@ -10,11 +10,6 @@
 
 unit EntitiesU;
 
-// The same Municipal Library entities used by the controller-based
-// chapters (9 and 10). The Minimal API talks to the very same
-// MVCActiveRecord classes: nothing about the persistence layer changes
-// when we swap controllers for lambda routes.
-
 interface
 
 uses
@@ -55,23 +50,22 @@ type
   [MVCTable('books')]
   TBook = class(TEntityBase)
   private
-    [MVCRequired]
     [MVCTableField('author_id')]
     fAuthorID: Integer;
-    [MVCRequired]
-    [MVCMaxLength(100)]
     [MVCTableField('title')]
     fTitle: string;
-    [MVCRange(1000, 2100, 'pub_year must be a real year')]
     [MVCTableField('pub_year')]
     fPubYear: NullableUInt16;
   public
+    [MVCRequired]
     property AuthorID: Integer read fAuthorID write fAuthorID;
+    [MVCRequired]
+    [MVCMaxLength(100)]
     property Title: string read fTitle write fTitle;
+    [MVCRange(1000, 2100, 'pub_year must be a real year')]
     property PubYear: NullableUInt16 read fPubYear write fPubYear;
   end;
 
-  // A read-only projection joining a book with its author's name.
   [MVCNameCase(ncCamelCase)]
   [MVCEntityActions([eaRetrieve])]
   TBookAndAuthor = class(TEntityBase)
@@ -91,9 +85,6 @@ type
     property Author: string read fAuthor write fAuthor;
   end;
 
-  // Plain data class carried as TYPED GROUP DATA by the /api/v1 group.
-  // It is not an entity: it never touches the database. Handlers that
-  // declare a TApiInfo parameter receive this very instance from the group.
   [MVCNameCase(ncCamelCase)]
   TApiInfo = class
   private
@@ -106,8 +97,6 @@ type
   end;
 
 implementation
-
-{ TApiInfo }
 
 constructor TApiInfo.Create(const AName, AVersion: string);
 begin

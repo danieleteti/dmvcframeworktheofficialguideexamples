@@ -13,45 +13,49 @@ unit JsonRpcU;
 interface
 
 uses
+  System.SysUtils,
+  JsonDataObjects,
   MVCFramework,
   MVCFramework.Commons,
   MVCFramework.JSONRPC,
   EntitiesU;
 
 type
-  // This plain class is published as a JSON-RPC endpoint. Every public
-  // method becomes a callable RPC method. No controller, no routing
-  // attributes: the method name IS the RPC method name.
+  EHeroNotFound = class(Exception);
+
   THeroesRPC = class
   public
-    // A classic request: scalar params in, scalar result out.
     [MVCDoc('Returns Value1 minus Value2')]
     function Subtract(Value1, Value2: Integer): Integer;
 
-    // Returns a TObject descendant. The framework serializes it as a
-    // JSON object placed in the response "result" member.
     [MVCDoc('Returns a hero by alias')]
     function GetHero(const aAlias: String): THero;
 
-    // A method exposed over GET as well as POST.
     [MVCJSONRPCAllowGET]
     [MVCDoc('Reverses the input string')]
     function ReverseString(const aText: String): String;
 
-    // A fire-and-forget method, called as a notification (no id).
     [MVCDoc('Server-side side effect, no result expected')]
     procedure RegisterVisit(const aWho: String);
 
-    // Demonstrates error mapping: raising EMVCJSONRPCError turns into
-    // a JSON-RPC error object with a custom code and message.
     [MVCDoc('Always raises a JSON-RPC error')]
     function Divide(Dividend, Divisor: Integer): Integer;
+
+    [MVCDoc('Returns the real name behind an alias')]
+    function GetSecretIdentity(const aAlias: String): String;
+
+    [MVCDoc('Reads the appearances from the archive')]
+    function GetArchivedAppearances(const aAlias: String): Integer;
+
+    procedure OnBeforeParseHook(const Context: TWebContext;
+      const JSON: TJsonObject);
+    procedure OnBeforeCallHook(const Context: TWebContext;
+      const JSON: TJsonObject);
   end;
 
 implementation
 
 uses
-  System.SysUtils,
   System.StrUtils,
   MVCFramework.Logger;
 
@@ -77,7 +81,6 @@ end;
 
 procedure THeroesRPC.RegisterVisit(const aWho: String);
 begin
-  // Notifications produce no response, so we just log the side effect.
   LogI('Visit registered for: ' + aWho);
 end;
 
@@ -88,6 +91,37 @@ begin
       JSONRPC_USER_ERROR + 1,
       'Cannot divide by zero');
   Result := Dividend div Divisor;
+end;
+
+function THeroesRPC.GetSecretIdentity(const aAlias: String): String;
+begin
+  if SameText(aAlias, 'Hulk') then
+    Exit('Bruce Banner');
+  raise EHeroNotFound.CreateFmt('No hero with alias "%s"', [aAlias]);
+end;
+
+function THeroesRPC.GetArchivedAppearances(
+  const aAlias: String): Integer;
+begin
+  raise Exception.Create('[FireDAC][Phys][PG] could not connect ' +
+    'to server "archive-db.internal:5432" as user "heroes_rw"');
+end;
+
+procedure THeroesRPC.OnBeforeParseHook(const Context: TWebContext;
+  const JSON: TJsonObject);
+begin
+  if not Context.Request.Headers['Origin'].IsEmpty then
+    raise EMVCJSONRPCError.Create(JSONRPC_USER_ERROR + 4,
+      'Browser requests are not accepted');
+end;
+
+procedure THeroesRPC.OnBeforeCallHook(const Context: TWebContext;
+  const JSON: TJsonObject);
+begin
+  if SameText(JSON.S['method'], 'GetSecretIdentity') and
+    (not Context.LoggedUser.IsValid) then
+    raise EMVCJSONRPCError.Create(JSONRPC_USER_ERROR + 3,
+      'Login required');
 end;
 
 end.

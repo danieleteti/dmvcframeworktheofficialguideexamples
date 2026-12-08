@@ -10,15 +10,6 @@
 
 unit TemplateProHelpersU;
 
-// Custom TemplatePro filters for the TemplateProSite example.
-//
-//   yesno   : turns a Boolean into a human label ("Yes"/"No").
-//   t       : translate, looks a key up in a dictionary for the
-//             requested language. Drives the Localization section.
-//
-// Filters are registered once, in TemplateProContextConfigure, through
-// TTProConfiguration.OnContextConfiguration.
-
 interface
 
 uses
@@ -28,10 +19,6 @@ uses
 
 procedure TemplateProContextConfigure;
 
-// The current language for the request being rendered. The web controller
-// sets it in OnBeforeAction from the "lang" query string; the "t" filter
-// reads it. One value per request is enough here because RunAndWait serves
-// each request to completion on its own thread.
 threadvar
   CurrentLang: String;
 
@@ -39,10 +26,14 @@ implementation
 
 uses
   System.SysUtils,
-  System.Generics.Collections;
+  System.IOUtils,
+  System.Generics.Collections,
+  MVCFramework.Commons,
+  MVCFramework.DotEnv;
 
 var
   gDictionary: TDictionary<String, String>;
+  gStoredTemplates: TDictionary<String, String>;
 
 function FilterYesNo(const Value: TValue;
   const Parameters: TArray<TFilterParameter>): TValue;
@@ -67,7 +58,6 @@ begin
   if gDictionary.TryGetValue(lKey, lTranslated) then
     Result := lTranslated
   else
-    // Missing key: fall back to the raw key so the gap is visible.
     Result := Value.AsString;
 end;
 
@@ -75,7 +65,6 @@ procedure BuildDictionary;
 begin
   gDictionary := TDictionary<String, String>.Create;
 
-  // English
   gDictionary.Add('en.heroes_title', 'Heroes');
   gDictionary.Add('en.heroes_intro',
     'The roster below is rendered entirely on the server.');
@@ -86,7 +75,6 @@ begin
   gDictionary.Add('en.details', 'Details');
   gDictionary.Add('en.back', 'Back to the list');
 
-  // Italian
   gDictionary.Add('it.heroes_title', 'Eroi');
   gDictionary.Add('it.heroes_intro',
     'L''elenco qui sotto e'' generato interamente dal server.');
@@ -98,20 +86,48 @@ begin
   gDictionary.Add('it.back', 'Torna all''elenco');
 end;
 
+procedure BuildStoredTemplates;
+begin
+  gStoredTemplates := TDictionary<String, String>.Create;
+  gStoredTemplates.Add('cms/announcement',
+    '<div class="alert alert-info">Recruiting day on Saturday. ' +
+    'Bring your own cape, {{:app_name}} provides the coffee.</div>');
+end;
+
 procedure TemplateProContextConfigure;
+var
+  lViewPath: string;
 begin
   BuildDictionary;
+  BuildStoredTemplates;
+
+  lViewPath := dotEnv.Env('dmvc.view_path',
+    TPath.Combine(AppPath, 'templates'));
+  if not TDirectory.Exists(lViewPath) then
+    lViewPath := TPath.Combine(AppPath, lViewPath);
+  lViewPath := TPath.GetFullPath(lViewPath);
+
   TTProConfiguration.OnContextConfiguration :=
     procedure(const CompiledTemplate: ITProCompiledTemplate)
     begin
+      CompiledTemplate.IncludeRootPath := lViewPath;
       CompiledTemplate.AddFilter('yesno', FilterYesNo);
       CompiledTemplate.AddFilter('t', FilterTranslate);
+    end;
+
+  TTProConfiguration.OnGetTemplate :=
+    procedure(const TemplateName: string; var TemplateContent: string;
+      var Handled: Boolean)
+    begin
+      Handled := gStoredTemplates.TryGetValue(TemplateName,
+        TemplateContent);
     end;
 end;
 
 initialization
 
 finalization
+  gStoredTemplates.Free;
   gDictionary.Free;
 
 end.

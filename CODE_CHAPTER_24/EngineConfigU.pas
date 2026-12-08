@@ -26,20 +26,15 @@ uses
   LoggerPro.Builder,
   LoggerSinksU,
   Controllers.OrdersU,
-  Middleware.MetricsU,
+  HTTPFilters.MetricsU,
   MVCFramework.Commons,
   MVCFramework.DotEnv,
-  MVCFramework.Logger,
-  MVCFramework.Middleware.Analytics,
-  MVCFramework.Middleware.Compression;
+  MVCFramework.Filters;
 
 function BuildRequestLogWriter: ILogWriter;
 var
   lDBFile: string;
 begin
-  // A dedicated LoggerPro writer for request analytics, pointed at the
-  // same SQLite file as the application log. Every request becomes one
-  // row, so request history is queryable alongside the application logs.
   lDBFile := TPath.Combine(AppPath,
     dotEnv.Env('logger.db.file', 'logs.db'));
   Result := LoggerProBuilder
@@ -49,19 +44,16 @@ end;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // Controllers
   AEngine.AddController(TOrdersController);
 
-  // Metrics first: it answers GET /metrics in OnBeforeRouting and counts
-  // every other request in OnAfterRouting.
-  AEngine.AddMiddleware(TMVCPrometheusMiddleware.Create('/metrics'));
+  AEngine.Use(MetricsHTTPFilter('/metrics'));
 
-  // Request logging: the Analytics middleware records one row per request
-  // into the SQLite database through its own LoggerPro writer.
-  AEngine.AddMiddleware(
-    TMVCAnalyticsMiddleware.Create(BuildRequestLogWriter));
+  AEngine.Use(AnalyticsHTTPFilter(BuildRequestLogWriter));
 
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
+  if dotEnv.Env('logger.trace.enabled', True) then
+    AEngine.Use(TraceHTTPFilter(4096, 'trace'));
+
+  AEngine.Use(CompressionHTTPFilter());
 end;
 
 end.

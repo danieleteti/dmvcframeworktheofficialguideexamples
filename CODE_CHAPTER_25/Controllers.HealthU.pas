@@ -10,10 +10,6 @@
 
 unit Controllers.HealthU;
 
-// A liveness/readiness endpoint for orchestrators and reverse proxies.
-// GET /health returns 200 with a small JSON status document. It is a plain
-// functional action: just return a record, the framework serializes it.
-
 interface
 
 uses

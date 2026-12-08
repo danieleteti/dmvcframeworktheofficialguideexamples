@@ -22,25 +22,17 @@ implementation
 uses
   Controllers.ProductsU,
   MVCFramework.Commons,
-  MVCFramework.Middleware.ActiveRecord,
-  MVCFramework.Middleware.Compression,
+  MVCFramework.Filters,
+  MVCFramework.Filters.ActiveRecord,
   ConnectionU,
   System.SysUtils;
 
 procedure ConfigureEngine(AEngine: TMVCEngine);
 begin
-  // Controllers
   AEngine.AddController(TProductsController);
-  // Controllers - END
 
-  // Middleware
-  // The ActiveRecord middleware binds the named SQLite connection
-  // to each request, so TMVCActiveRecord.CurrentConnection (and
-  // therefore the repository) always has a live connection.
-  AEngine.AddMiddleware(
-    TMVCActiveRecordMiddleware.Create(CON_DEF_NAME, ''));
-  AEngine.AddMiddleware(TMVCCompressionMiddleware.Create);
-  // Middleware - END
+  AEngine.Use(ActiveRecordHTTPFilter(CON_DEF_NAME, ''));
+  AEngine.Use(CompressionHTTPFilter());
 end;
 
 end.

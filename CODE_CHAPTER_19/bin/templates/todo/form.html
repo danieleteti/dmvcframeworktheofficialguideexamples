@@ -1,0 +1,22 @@
+<form hx-post="/web/todos"
+      hx-target="#todo-list-wrapper"
+      hx-swap="innerHTML"
+      hx-indicator="#add-spinner"
+      hx-on::after-request="if(event.detail.successful) this.reset()"
+      class="mb-4">
+  <div class="input-group has-validation">
+    <input type="text" name="title"
+           class="form-control {{if title_error}}is-invalid{{endif}}"
+           placeholder="What needs doing?"
+           value="{{:title_value}}"
+           autocomplete="off">
+    <button class="btn btn-primary" type="submit">
+      Add
+      <span class="spinner-border spinner-border-sm htmx-indicator"
+        id="add-spinner" role="status" aria-hidden="true"></span>
+    </button>
+    {{if title_error}}
+    <div class="invalid-feedback">{{:title_error}}</div>
+    {{endif}}
+  </div>
+</form>
