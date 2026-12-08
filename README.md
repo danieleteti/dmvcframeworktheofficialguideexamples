@@ -125,7 +125,7 @@ Chapter 32 likewise (`SYSTEMONE_BASE_URL`, `SYSTEMONE_MODEL`,
 
 These projects make the most sense next to the chapters that build them.
 **[DelphiMVCFramework - The Official Guide, Second Edition](https://leanpub.com/delphimvcframework-2nd-edition)**
-is on Leanpub, in PDF and EPUB.
+is on Leanpub.
 
 Cover photo: NASA, ISS Expedition 75 crew (iss075e0099858), public domain.
 
