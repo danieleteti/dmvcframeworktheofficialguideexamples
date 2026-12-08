@@ -39,7 +39,7 @@ begin
   lModel := GetEnvironmentVariable('LLM_MODEL');
   if lModel.IsEmpty then
     raise Exception.Create('Set LLM_MODEL (and LLM_BASE_URL, LLM_API_KEY) ' +
-      'in the environment: see README.md');
+      'in the environment');
   lBaseURL := GetEnvironmentVariable('LLM_BASE_URL');
   if lBaseURL.IsEmpty then
     lBaseURL := 'http://localhost:11434/v1';
