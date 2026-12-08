@@ -1,14 +1,29 @@
-# DMVCFramework - The Official Guide, Second Edition: the examples
+# DelphiMVCFramework - The Official Guide, Second Edition: the examples
 
-This repository holds every example project of the book
-**"DMVCFramework - The Official Guide, Second Edition"** by Daniele Teti.
-Each `CODE_CHAPTER_NN` folder belongs to the chapter with the same number, and
-every project in it was compiled and run against **DelphiMVCFramework
-3.5.0-silicon** while the chapter was written: the listings and the captured
-outputs in the book come from these projects.
+<a href="https://leanpub.com/delphimvcframework-2nd-edition"><img src="cover.jpg" alt="DelphiMVCFramework - The Official Guide, Second Edition" width="220" align="right"></a>
 
-The repository holds the code only. What each project does, why it is built
-that way and how to exercise it are explained in the book.
+This repository holds every example project of
+**[DelphiMVCFramework - The Official Guide, Second Edition](https://leanpub.com/delphimvcframework-2nd-edition)**
+by Daniele Teti, the creator of DelphiMVCFramework. Each `CODE_CHAPTER_NN`
+folder belongs to the chapter with the same number, and every project in it was
+compiled and run against **DelphiMVCFramework 3.5.0-silicon**.
+
+**This is the code only.** What each project does, why it is built that way,
+the trade-offs behind it and how to exercise it are in the book.
+
+### [Get the book on Leanpub](https://leanpub.com/delphimvcframework-2nd-edition)
+
+- **33 chapters, 57 Delphi projects** that compile and run, from the first
+  wizard-generated project to a production deployment.
+- REST APIs, validation, MVCActiveRecord in depth, JWT and OpenID Connect, the
+  3.5 filter pipeline, JSON-RPC, OpenAPI, TemplatePro, HTMX, WebSockets,
+  dependency injection, HTTPS, logging, deployment, the RESTful client and the
+  new Minimal API.
+- **AI-ready Delphi**: MCP servers that Claude Code and other agents can call,
+  AI agents running inside your own application, and decision models that
+  answer in milliseconds.
+- Covers **DelphiMVCFramework 3.5.0-silicon** on Delphi 10.2 Tokyo through
+  13 Florence. Every later revision of this edition is free.
 
 ## Requirements
 
@@ -105,6 +120,12 @@ fill in the empty tokens. The language model of Chapter 31 is read from the
 environment (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`), the decision model of
 Chapter 32 likewise (`SYSTEMONE_BASE_URL`, `SYSTEMONE_MODEL`,
 `SYSTEMONE_API_KEY`).
+
+## Get the book
+
+These projects make the most sense next to the chapters that build them.
+**[DelphiMVCFramework - The Official Guide, Second Edition](https://leanpub.com/delphimvcframework-2nd-edition)**
+is on Leanpub, in PDF and EPUB.
 
 ## Feedback
 
