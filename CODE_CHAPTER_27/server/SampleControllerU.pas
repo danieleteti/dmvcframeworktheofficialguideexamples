@@ -112,7 +112,7 @@ function TSampleController.UpdatePerson(const ID: Integer;
   [MVCFromBody] const Person: TPerson): IMVCResponse;
 begin
   LogI('Updated person ' + ID.ToString);
-  Result := OkResponse(
+  Result := OKResponse(
     TPerson.Create(ID, Person.FirstName, Person.LastName));
 end;
 
@@ -130,7 +130,7 @@ end;
 
 function TSampleController.GetSecret: IMVCResponse;
 begin
-  Result := OkResponse(
+  Result := OKResponse(
     TPerson.Create(42, 'Natasha', 'Romanoff'));
 end;
 

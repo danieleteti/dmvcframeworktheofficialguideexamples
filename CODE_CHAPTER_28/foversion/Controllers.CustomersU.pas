@@ -110,7 +110,7 @@ begin
     Customer.Update();
   except
     on E: EMVCActiveRecordVersionedItemNotFound do
-      raise EMVCException.Create(HTTP_STATUS.PreconditionFailed,
+      raise EMVCException.Create(HTTP_STATUS.Conflict,
         'Stale version: the record changed since you read it. ' +
         'Re-read it and retry.');
   end;

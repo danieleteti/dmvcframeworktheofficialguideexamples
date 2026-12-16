@@ -67,7 +67,7 @@ uses
   System.SysUtils;
 function TBooksController.GetAll: IMVCResponse;
 begin
-  Result := OkResponse(TObjectList<TBook>.Create(True));
+  Result := OKResponse(TObjectList<TBook>.Create(True));
 end;
 
 function TBooksController.GetByID(ID: Integer): IMVCResponse;

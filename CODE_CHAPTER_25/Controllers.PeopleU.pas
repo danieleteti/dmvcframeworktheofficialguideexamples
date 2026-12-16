@@ -54,7 +54,7 @@ uses
 
 function TPeopleController.GetPeople(PeopleService: IPeopleService): IMVCResponse;
 begin
-  Result := OkResponse(PeopleService.GetAll);
+  Result := OKResponse(PeopleService.GetAll);
 end;
 
 function TPeopleController.GetPerson(ID: Integer): TPerson;

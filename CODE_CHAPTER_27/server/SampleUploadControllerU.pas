@@ -48,7 +48,7 @@ begin
   LSummary := TJSONObject.Create;
   LSummary.S['fileName'] := LFileName;
   LSummary.L['size'] := LSize;
-  Result := OkResponse(LSummary);
+  Result := OKResponse(LSummary);
 end;
 
 end.

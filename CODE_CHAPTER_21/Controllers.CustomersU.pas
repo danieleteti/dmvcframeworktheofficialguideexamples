@@ -59,7 +59,7 @@ uses
 function TCustomersController.GetCustomers(
   CustomerService: ICustomerService): IMVCResponse;
 begin
-  Result := OkResponse(CustomerService.GetAll);
+  Result := OKResponse(CustomerService.GetAll);
 end;
 
 function TCustomersController.GetCustomerByID(const ID: Integer;
@@ -68,7 +68,7 @@ begin
   var lCustomer := CustomerService.GetByID(ID);
   if lCustomer = nil then
     Exit(NotFoundResponse);
-  Result := OkResponse(lCustomer);
+  Result := OKResponse(lCustomer);
 end;
 
 function TCustomersController.GreetCustomer(const Name: String;
@@ -84,7 +84,7 @@ begin
   lInfo.StartedAt := ClockService.StartedAt;
   lInfo.ServerTime := Now;
   lInfo.Uptime := ClockService.Uptime;
-  Result := OkResponse(lInfo);
+  Result := OKResponse(lInfo);
 end;
 
 end.

@@ -113,7 +113,7 @@ begin
   try
     for lHero in lHeroes do
       if lHero.ID = ID then
-        Exit(OkResponse(lHeroes.Extract(lHero)));
+        Exit(OKResponse(lHeroes.Extract(lHero)));
     Result := NotFoundResponse(
       'No hero with ID ' + ID.ToString);
   finally
